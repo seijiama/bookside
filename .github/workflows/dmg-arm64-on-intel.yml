@@ -1,0 +1,44 @@
+name: Apple Silicon DMG on an Intel runner
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and package (arm64 on Intel)
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    env:
+      BOOKSIDE_BUILD_ARCH: arm64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.21.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.0
+      - name: Build, create DMG, and verify the bundle
+        run: python3 scripts/release.py package
+      - name: Show the architecture and signature
+        run: |
+          lipo -archs dist/Bookside.app/Contents/MacOS/Bookside dist/Bookside.app/Contents/MacOS/bookside-cli || true
+          file dist/Bookside.app/Contents/MacOS/*
+          codesign -dv --verbose=2 dist/Bookside.app
+          cat dist/release/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Bookside-Apple-Silicon
+          path: dist/release/*
+          if-no-files-found: error
+          retention-days: 7

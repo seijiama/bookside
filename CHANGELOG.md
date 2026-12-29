@@ -6,6 +6,11 @@ that its Git tag or GitHub Release has been published.
 
 ## [Unreleased]
 
+### Added
+
+- **Two Pages** in the page layout menu shows facing pages side by side. Page 1 stands alone,
+  page turns move both pages, and clicking a page makes it the current one.
+
 ### Changed
 
 - The app, its menus, the CLI messages and the learning chat's status lines are in English.

@@ -79,14 +79,14 @@ struct BookChatView: View {
             .task(id: book.id) {
                 guard !Task.isCancelled, model.activeBook?.id == book.id else { return }
                 guard chat.selectBook(book.id) else { return }
-                chat.reachPage(model.page, bookID: book.id)
+                chat.reachPage(model.visiblePages.upperBound, bookID: book.id)
                 if chat.account == nil, AgentRuntime.ready { chat.checkConnection() }
             }
             .task(id: model.document.map(ObjectIdentifier.init)) {
                 outline = model.activeBook?.id == book.id ? model.document.map(BookOutline.entries) ?? [] : []
             }
             // The answers to pre-reading questions open from the reader's page, never from a request.
-            .onChange(of: model.page) { _, page in
+            .onChange(of: model.visiblePages.upperBound) { _, page in
                 guard model.activeBook?.id == book.id, model.document != nil else { return }
                 chat.reachPage(page, bookID: book.id)
             }
@@ -268,7 +268,7 @@ struct BookChatView: View {
         let pretest = message.skill == PiExplanation.pretest.rawValue
         let text = pretest && streaming ? PretestBlock.streamingText(message.text) : message.visibleText
         // In pre-reading mode, pages after the reader's position stay unlinked until the reader gets there.
-        let reached = max(model.page, message.page)
+        let reached = max(model.visiblePages.upperBound, message.page)
         let sources = Set(message.sourcePages.filter { !pretest || $0 <= reached })
         if let steps = message.steps, !steps.isEmpty {
             VStack(alignment: .leading, spacing: 8) { ForEach(steps) { PiStepRow(step: $0) } }

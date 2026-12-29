@@ -39,8 +39,8 @@ import BookshelfCore
     @Published var historyBook: Book?
     @Published private(set) var historyEntries: [ReadingCompletion] = []
     @Published private(set) var sortPreferences = LibrarySortPreferences()
-    @Published var continuousReading = false {
-        didSet { try? store.setSetting("continuousReading", value: continuousReading ? "true" : "false") }
+    @Published var pageLayout = PageLayout.single {
+        didSet { try? store.setSetting("pageLayout", value: pageLayout.rawValue) }
     }
     @Published var isImporting = false
     @Published var isInspecting = false
@@ -78,7 +78,9 @@ import BookshelfCore
         if let saved = try? store.setting("keyboard.shortcuts"), let value = try? JSONDecoder().decode(AppShortcuts.self, from: Data(saved.utf8)) { shortcuts = value.validated() }
         reloadLibrary()
         if let language = try? store.setting("ocrLanguage") { ocrLanguage = language }
-        continuousReading = (try? store.setting("continuousReading")) == "true"
+        if let saved = try? store.setting("pageLayout") { pageLayout = PageLayout(rawValue: saved) ?? .single }
+        // Versions before two-page view stored only this switch.
+        else if (try? store.setting("continuousReading")) == "true" { pageLayout = .continuous }
         ignoreSearchWhitespace = (try? store.setting("ignoreSearchWhitespace")) != "false"
         if let saved = try? store.setting("library.sort") {
             do { sortPreferences = try JSONDecoder().decode(LibrarySortPreferences.self, from: Data(saved.utf8)) }
@@ -408,6 +410,22 @@ import BookshelfCore
         requestedPage = min(max(number, 1), max(document.pageCount, 1)); jumpSerial += 1
         pageChanged(requestedPage)
         if focusReader { self.focusReader() }
+    }
+    /// Text view shows one page at a time whatever the PDF layout is.
+    private var activeLayout: PageLayout { textMode ? .single : pageLayout }
+    var visiblePages: ClosedRange<Int> { activeLayout.pages(showing: page, of: document?.pageCount ?? page) }
+    func canTurnPage(forward: Bool) -> Bool {
+        guard let document else { return false }
+        return activeLayout.turn(from: page, forward: forward, of: document.pageCount) != page
+    }
+    func turnPage(forward: Bool, focusReader: Bool = false) {
+        guard let document else { return }
+        goToPage(activeLayout.turn(from: page, forward: forward, of: document.pageCount), focusReader: focusReader)
+    }
+    /// Clicking either page of a two-page view makes it the current page for bookmarks, notes and Pi.
+    func chooseVisiblePage(_ number: Int) {
+        guard number != page, visiblePages.contains(number) else { return }
+        pageChanged(number)
     }
     func focusReader() {
         readingShelfVisible = false

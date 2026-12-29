@@ -146,6 +146,53 @@ import BookshelfCore
         }
     }
 
+    func testTwoPageLayoutPairsFacingPagesAndTurnsThemTogether() {
+        let two = PageLayout.twoPages
+        XCTAssertEqual((1...6).map { two.pages(showing: $0, of: 6) }, [1...1, 2...3, 2...3, 4...5, 4...5, 6...6])
+        XCTAssertEqual((1...6).map { two.turn(from: $0, forward: true, of: 6) }, [2, 4, 4, 6, 6, 6])
+        XCTAssertEqual((1...6).map { two.turn(from: $0, forward: false, of: 6) }, [1, 1, 1, 2, 2, 4])
+        XCTAssertEqual(two.turn(from: 4, forward: true, of: 5), 4, "The last pair does not move to its right page")
+        for layout in [PageLayout.single, .continuous] {
+            XCTAssertEqual((1...3).map { layout.turn(from: $0, forward: true, of: 3) }, [2, 3, 3])
+            XCTAssertEqual((1...3).map { layout.turn(from: $0, forward: false, of: 3) }, [1, 1, 2])
+        }
+    }
+
+    func testTwoPageLayoutKeepsTheChosenPageAndPersists() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = try LibraryStore(directory: root.appendingPathComponent("data"))
+        let book = try fixture("Facing pages", in: root, store: store)
+        try store.setSetting("continuousReading", value: "true")
+        let model = AppModel(store: store)
+        XCTAssertEqual(model.pageLayout, .continuous, "The switch saved by earlier versions still applies")
+        model.pageLayout = .twoPages
+        XCTAssertEqual(AppModel(store: store).pageLayout, .twoPages)
+        try await open(book, model: model)
+        let pdf = try XCTUnwrap(model.document)
+        let view = ReaderPDFView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.displaysAsBook = true; view.displayMode = model.pageLayout.displayMode; view.document = pdf
+        let coordinator = PDFReaderView.Coordinator(model: model); coordinator.view = view
+
+        model.turnPage(forward: true)
+        XCTAssertEqual(model.page, 2); XCTAssertEqual(model.visiblePages, 2...3); XCTAssertTrue(model.canTurnPage(forward: true))
+        view.layoutSubtreeIfNeeded(); view.go(to: try XCTUnwrap(pdf.page(at: 2)))
+        XCTAssertTrue((1...2).contains(pdf.index(for: try XCTUnwrap(view.currentPage))), "PDFView pairs pages 2 and 3")
+        let left = view.convert(CGPoint(x: 150, y: 200), from: try XCTUnwrap(pdf.page(at: 1)))
+        let right = view.convert(CGPoint(x: 150, y: 200), from: try XCTUnwrap(pdf.page(at: 2)))
+        XCTAssertLessThan(left.x, right.x); XCTAssertEqual(left.y, right.y, accuracy: 1)
+        XCTAssertEqual(view.pageNumber(at: left), 2); XCTAssertEqual(view.pageNumber(at: right), 3)
+
+        model.goToPage(3); coordinator.changedPage()
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(model.page, 3, "PDFKit's left-page report must not replace the right page")
+        model.chooseVisiblePage(2); XCTAssertEqual(model.page, 2)
+        model.chooseVisiblePage(4); XCTAssertEqual(model.page, 2, "Only a page on screen can be chosen")
+        model.turnPage(forward: true)
+        XCTAssertEqual(model.page, 4); XCTAssertFalse(model.canTurnPage(forward: true))
+        model.textMode = true; model.turnPage(forward: false)
+        XCTAssertEqual(model.page, 3, "Text view turns one page at a time")
+    }
+
     func testFinishedBookReviewAndRereadPreserveCountsAndResetOnlyRereadPosition() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let store = try LibraryStore(directory: root.appendingPathComponent("data"))

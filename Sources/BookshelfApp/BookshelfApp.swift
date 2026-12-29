@@ -93,8 +93,8 @@ import BookshelfCore
             CommandMenu("Go") {
                 item(.library) { model.showLibrary() }
                 Divider()
-                item(.previousPage) { model.goToPage(model.page - 1, focusReader: true) }.disabled(model.document == nil || model.textInputActive)
-                item(.nextPage) { model.goToPage(model.page + 1, focusReader: true) }.disabled(model.document == nil || model.textInputActive)
+                item(.previousPage) { model.turnPage(forward: false, focusReader: true) }.disabled(model.document == nil || model.textInputActive)
+                item(.nextPage) { model.turnPage(forward: true, focusReader: true) }.disabled(model.document == nil || model.textInputActive)
                 item(.goToPage, title: "Go to Page…") { model.requestPageEntry() }.disabled(!model.isReadingBook || model.document == nil)
                 Divider()
                 item(.focusReader) { model.focusReader() }.disabled(model.document == nil)
