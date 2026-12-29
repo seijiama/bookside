@@ -6,6 +6,7 @@ import BookshelfCore
 /// Editors in the notebook, search, page field, sheets, and PDF forms keep native key behavior.
 final class ReaderPDFView: PDFView {
     var navigate: ((Int) -> Void)?
+    var choosePage: ((Int) -> Void)?
     private var keyMonitor: Any?
     override var acceptsFirstResponder: Bool { true }
 
@@ -13,7 +14,8 @@ final class ReaderPDFView: PDFView {
         super.viewDidMoveToWindow()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
         guard window != nil else { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+            if event.type == .leftMouseDown { self?.pickPage(for: event); return event }
             guard let self, let window = self.window, event.window === window,
                   window.attachedSheet == nil, let responder = window.firstResponder as? NSView,
                   responder === self || responder.isDescendant(of: self) else { return event }
@@ -23,11 +25,14 @@ final class ReaderPDFView: PDFView {
             guard modifiers.isEmpty || (event.keyCode == 49 && modifiers == .shift),
                   let document = self.document, let page = self.currentPage else { return event }
             let current = document.index(for: page) + 1
+            func turned(forward: Bool) -> Int {
+                (self.displayMode == .twoUp ? PageLayout.twoPages : .single).turn(from: current, forward: forward, of: document.pageCount)
+            }
             let target: Int
             switch event.keyCode {
-            case 123, 116: target = current - 1 // Left, Page Up (Fn + Up)
-            case 124, 121: target = current + 1 // Right, Page Down (Fn + Down)
-            case 49: target = current + (modifiers == .shift ? -1 : 1)
+            case 123, 116: target = turned(forward: false) // Left, Page Up (Fn + Up)
+            case 124, 121: target = turned(forward: true) // Right, Page Down (Fn + Down)
+            case 49: target = turned(forward: modifiers != .shift)
             case 115: target = 1 // Home (Fn + Left)
             case 119: target = document.pageCount // End (Fn + Right)
             default: return event
@@ -37,6 +42,21 @@ final class ReaderPDFView: PDFView {
         }
     }
     deinit { if let keyMonitor { NSEvent.removeMonitor(keyMonitor) } }
+
+    /// Only observes the click; selection, links and dragging keep PDFKit's behavior.
+    private func pickPage(for event: NSEvent) {
+        guard displayMode == .twoUp, let window, event.window === window, window.attachedSheet == nil,
+              let content = window.contentView, let frame = content.superview,
+              let hit = content.hitTest(frame.convert(event.locationInWindow, from: nil)),
+              hit === self || hit.isDescendant(of: self) else { return }
+        if let number = pageNumber(at: convert(event.locationInWindow, from: nil)) { choosePage?(number) }
+    }
+    /// 1-based page under a point in this view, or nil between and outside pages.
+    func pageNumber(at point: NSPoint) -> Int? {
+        guard let document, let page = page(for: point, nearest: false) else { return nil }
+        let index = document.index(for: page)
+        return index == NSNotFound ? nil : index + 1
+    }
 }
 
 struct PDFReaderView: NSViewRepresentable {
@@ -44,27 +64,29 @@ struct PDFReaderView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
     static func dismantleNSView(_ view: ReaderPDFView, coordinator: Coordinator) {
         if coordinator.model.pdfView === view { coordinator.model.pdfView = nil }
-        view.navigate = nil
+        view.navigate = nil; view.choosePage = nil
         coordinator.detach()
         // A removed view can stay alive after SwiftUI drops it; it must not keep its book's PDF open (#35).
         view.document = nil
     }
     func makeNSView(context: Context) -> ReaderPDFView {
         let view = ReaderPDFView()
-        view.autoScales = true; view.displayMode = model.continuousReading ? .singlePageContinuous : .singlePage
+        view.autoScales = true; view.displaysAsBook = true; view.displayMode = model.pageLayout.displayMode
         view.displayDirection = .vertical
         view.displaysPageBreaks = true; view.pageBreakMargins = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         view.backgroundColor = NSColor.underPageBackgroundColor
         view.navigate = { [weak model] page in model?.goToPage(page) }
+        view.choosePage = { [weak model] page in model?.chooseVisiblePage(page) }
         context.coordinator.attach(view)
         model.pdfView = view
         return view
     }
     func updateNSView(_ view: ReaderPDFView, context: Context) {
         let coordinator = context.coordinator
-        let mode: PDFDisplayMode = model.continuousReading ? .singlePageContinuous : .singlePage
+        let mode = model.pageLayout.displayMode
         if view.displayMode != mode {
-            let current = view.currentPage
+            // In a two-page view PDFKit reports the left page even when the reader is on the right one.
+            let current = view.document === model.document ? view.document?.page(at: model.page - 1) : view.currentPage
             view.displayMode = mode; view.autoScales = true
             if let current { view.go(to: current) }
         }
@@ -110,6 +132,8 @@ struct PDFReaderView: NSViewRepresentable {
                 DispatchQueue.main.async { [weak self, weak document] in
                     guard let self, !self.model.readingShelfVisible, !self.model.textMode,
                           let document, self.view?.document === document, self.model.document === document else { return }
+                    // PDFKit reports a two-page view by its left page. Keep the right page when the reader went to it.
+                    if self.model.pageLayout == .twoPages, self.model.visiblePages.contains(index + 1) { return }
                     self.model.pageChanged(index + 1)
                 }
             }

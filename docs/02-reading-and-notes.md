@@ -12,7 +12,10 @@ The **Library** toolbar button returns to the library even when the left sidebar
 
 ![Native PDF reader with sample notes](../Resources/Design/evidence/readme-reader-light.jpg)
 
-The original view supports selection, zoom, and single-page/continuous layouts.
+The PDF view supports selection, zoom, and three layouts in the toolbar's page layout menu:
+**Single Page**, **Two Pages** and **Continuous Scroll**. Two Pages shows page 1 alone, then
+2–3, 4–5 as in a printed book, and turns both pages at once. Click either page to make it the
+current page for bookmarks and the learning chat.
 Text view displays the PDF's existing text layer; switching views does not run OCR.
 All page numbers are 1-based PDF indices, not printed book-page labels.
 

@@ -93,7 +93,7 @@ struct ReaderSurface: View {
     @FocusState private var pageEntryFocused: Bool
     @State private var textScrollTarget = TextScrollTarget()
     private var pageCount: Int { model.document?.pageCount ?? book.pageCount }
-    private var progress: Double { pageCount > 0 ? min(Double(model.page) / Double(pageCount), 1) : 0 }
+    private var progress: Double { pageCount > 0 ? min(Double(model.visiblePages.upperBound) / Double(pageCount), 1) : 0 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -230,9 +230,9 @@ struct ReaderSurface: View {
 
     private func pageButton(forward: Bool) -> some View {
         ReaderIconButton(symbol: forward ? "chevron.right" : "chevron.left", label: forward ? "Next page" : "Previous page") {
-            model.goToPage(model.page + (forward ? 1 : -1), focusReader: true)
+            model.turnPage(forward: forward, focusReader: true)
         }
-            .disabled(model.document == nil || (forward ? model.page >= pageCount : model.page <= 1))
+            .disabled(!model.canTurnPage(forward: forward))
             .help(forward ? "Next page (Right Arrow)" : "Previous page (Left Arrow)")
             .accessibilityLabel(forward ? "Next page" : "Previous page")
     }
@@ -314,12 +314,11 @@ struct ReaderToolbarControls: View {
             .frame(width: 112, height: 24).disabled(model.document == nil)
         if !model.textMode {
             Menu {
-                Picker("Page display", selection: $model.continuousReading) {
-                    Text("Single Page").tag(false)
-                    Text("Continuous Scroll").tag(true)
+                Picker("Page display", selection: $model.pageLayout) {
+                    ForEach(PageLayout.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.inline)
             } label: {
-                Label(model.continuousReading ? "Continuous Scroll" : "Single Page", systemImage: model.continuousReading ? "rectangle.stack" : "rectangle.portrait")
+                Label(model.pageLayout.title, systemImage: model.pageLayout.symbol)
             }.help("Page display").accessibilityLabel("Page display")
             ControlGroup {
                 Button { model.zoom(.zoomOut) } label: { Image(systemName: "minus.magnifyingglass") }
