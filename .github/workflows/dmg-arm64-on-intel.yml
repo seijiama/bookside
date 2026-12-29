@@ -2,7 +2,7 @@ name: Apple Silicon DMG on an Intel runner
 
 on:
   push:
-    branches: [dmg-arm64-on-intel]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

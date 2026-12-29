@@ -69,8 +69,12 @@ dist/release/
   Bookside-0.1.0-macos-arm64.dSYMs.zip
 ```
 
-Intel builds use `x86_64`. Each build packages the host architecture; these are
-separate native artifacts, not a universal binary. The JSON records the source
+Intel builds use `x86_64`. Each build packages the host architecture unless
+`BOOKSIDE_BUILD_ARCH` names the other one; these are separate native artifacts, not a
+universal binary. A cross-compiled app can't run on its build machine, so packaging skips
+the checks that execute the CLI and the JSON records `"cliExecuted": false`.
+[`dmg-arm64-on-intel.yml`](../.github/workflows/dmg-arm64-on-intel.yml) uses this to build
+the Apple Silicon DMG on an Intel runner for every push to `main`. The JSON records the source
 revision, dirty-source flag, minimum macOS, signature mode, notarization status, and
 the symbols file. The app's executables are stripped; the `.dSYMs.zip` holds their
 debug symbols for crash reports and is not needed to install or run the app.
