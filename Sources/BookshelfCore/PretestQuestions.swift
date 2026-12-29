@@ -114,10 +114,10 @@ public extension BookChatMessage {
         guard let questions = pretest?.questions, !questions.isEmpty else { return text }
         let lines = questions.enumerated().map { index, item in
             var line = "\(index + 1). \(item.question)"
-            if let guess = item.guess, !guess.isEmpty { line += "\n   내 추측: \(guess)" }
-            line += item.revealed != nil ? "\n   답(\(item.answerPage)쪽): \(item.answer)" : "\n   답: 아직 읽지 않은 쪽에 있습니다."
+            if let guess = item.guess, !guess.isEmpty { line += "\n   My guess: \(guess)" }
+            line += item.revealed != nil ? "\n   Answer (p. \(item.answerPage)): \(item.answer)" : "\n   Answer: on a page you haven't reached yet."
             return line
         }
-        return ([text, "예습 질문\n" + lines.joined(separator: "\n")].filter { !$0.isEmpty }).joined(separator: "\n\n")
+        return ([text, "Pre-reading questions\n" + lines.joined(separator: "\n")].filter { !$0.isEmpty }).joined(separator: "\n\n")
     }
 }

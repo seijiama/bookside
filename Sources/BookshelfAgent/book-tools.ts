@@ -42,16 +42,16 @@ export function isBookTool(
 }
 
 export function bookToolActivity(tool: string, args: any): string {
-	if (tool === "search_book") return "책에서 관련 내용을 찾고 있습니다.";
+	if (tool === "search_book") return "Searching the book for relevant pages.";
 	if (tool === "read_pages" && Number.isInteger(args?.start_page)) {
 		const end = args.end_page ?? args.start_page;
 		return args.start_page === end
-			? `${end}쪽을 읽고 있습니다.`
-			: `${args.start_page}~${end}쪽을 읽고 있습니다.`;
+			? `Reading page ${end}.`
+			: `Reading pages ${args.start_page}–${end}.`;
 	}
 	return tool === "get_reading_coverage"
-		? "읽은 범위를 확인하고 있습니다."
-		: "책의 목차를 확인하고 있습니다.";
+		? "Checking which pages were read."
+		: "Checking the table of contents.";
 }
 
 /** Only parse output belonging to an allowlisted tool call, never assistant prose. */

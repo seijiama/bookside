@@ -11,9 +11,9 @@ public struct BookReadingScope: Codable, Equatable, Sendable {
     public func contains(_ page: Int) -> Bool { page >= startPage && page <= endPage }
     public var pageCount: Int { max(0, endPage - startPage + 1) }
     public var title: String {
-        if mode == "book" { return "이 책 전체" }
-        if mode == "page" { return "현재 \(startPage)쪽" }
-        return "\(startPage)~\(endPage)쪽"
+        if mode == "book" { return "Whole book" }
+        if mode == "page" { return "Current page (p. \(startPage))" }
+        return "pp. \(startPage)–\(endPage)"
     }
 }
 
@@ -49,7 +49,7 @@ public actor BookReadingSession {
               scope.endPage >= scope.startPage, scope.endPage <= document.pageCount,
               scope.mode != "book" || (scope.startPage == 1 && scope.endPage == document.pageCount),
               scope.mode != "page" || scope.startPage == scope.endPage else {
-            throw ShelfError.message("질문할 페이지 범위를 확인해 주세요.")
+            throw ShelfError.message("Check the page range for the question.")
         }
         let structured = structure.filter { scope.contains($0.key) }
         // A nonisolated actor init may only write isolated state before every stored property is set.
@@ -75,12 +75,12 @@ public actor BookReadingSession {
             result["guidance"] = "PDF page indices are 1-based. If the PDF outline is empty, read the beginning of the allowed range to find a printed table of contents. A whole-book summary requires reading every chapter, not only search hits."
         case "search_book":
             guard let query, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, query.count <= 200 else {
-                throw ShelfError.message("검색어는 1~200자로 입력해 주세요.")
+                throw ShelfError.message("Enter a search term of 1 to 200 characters.")
             }
             let start = startPage ?? scope.startPage
             try check(start)
             let term = TextSearchQuery(query, ignoreWhitespace: true)
-            guard !term.isEmpty else { throw ShelfError.message("검색어를 확인해 주세요.") }
+            guard !term.isEmpty else { throw ShelfError.message("Check the search term.") }
             var hits: [[String: Any]] = []
             for page in start...scope.endPage {
                 try Task.checkCancellation()
@@ -98,17 +98,17 @@ public actor BookReadingSession {
             result["matches"] = hits
             result["guidance"] = "Search excerpts are not complete page reads. Read relevant pages and adjacent context before drawing conclusions. Try related terms when needed."
         case "read_pages":
-            guard let start = startPage else { throw ShelfError.message("start_page가 필요합니다.") }
+            guard let start = startPage else { throw ShelfError.message("start_page is required.") }
             let end = endPage ?? start, initialOffset = offset ?? 0
             try check(start); try check(end)
-            guard end >= start, initialOffset >= 0 else { throw ShelfError.message("페이지 순서와 offset을 확인해 주세요.") }
+            guard end >= start, initialOffset >= 0 else { throw ShelfError.message("Check the page order and offset.") }
             var pages: [[String: Any]] = [], remaining = 24000
             for page in start...min(end, start + 9) {
                 try Task.checkCancellation()
                 // A reviewed structure page replaces the text layer: it holds the same text plus tables,
                 // formulas, footnotes and formula numbers, and sending both would double the page's cost.
                 let value = structure[page] ?? text(page), begin = page == start ? initialOffset : 0
-                guard begin <= value.count else { throw ShelfError.message("offset이 페이지 길이를 넘었습니다.") }
+                guard begin <= value.count else { throw ShelfError.message("The offset is past the end of the page.") }
                 let chunk = String(value.dropFirst(begin).prefix(remaining)), finish = begin + chunk.count
                 pages.append(["page": page, "text": chunk, "offset": begin, "truncated": finish < value.count, "source": structure[page] == nil ? "text_layer" : "structure"])
                 if !chunk.isEmpty { sources.insert(page) }
@@ -127,7 +127,7 @@ public actor BookReadingSession {
             }
             result["pages"] = pages
         case "get_reading_coverage": break
-        default: throw ShelfError.message("이 책에서 사용할 수 없는 도구입니다.")
+        default: throw ShelfError.message("This tool is not available for this book.")
         }
         let coverage = BookReadingCoverage(bookID: book.id, scope: scope, readPages: complete.sorted(), sourcePages: sources.sorted(), emptyPages: empty.sorted())
         result["reading"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(coverage))
@@ -136,7 +136,7 @@ public actor BookReadingSession {
     }
 
     private func check(_ page: Int) throws {
-        guard scope.contains(page) else { throw ShelfError.message("허용된 질문 범위는 \(scope.startPage)~\(scope.endPage)쪽입니다.") }
+        guard scope.contains(page) else { throw ShelfError.message("The allowed question range is pages \(scope.startPage)–\(scope.endPage).") }
     }
     private func text(_ page: Int) -> String {
         if let cached = textCache[page] { return cached }

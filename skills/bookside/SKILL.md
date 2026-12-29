@@ -65,7 +65,7 @@ These commands change the user's data. Run one only when the user asked for that
 
 ## When `read` fails
 
-`bookside-cli read <id> 1` is the check for whether a book can be read now. `iCloud에서 먼저 다운로드해야 하는 PDF입니다` ("download it from iCloud first") also appears when the file no longer exists. Check the path from `books` (`ocrPath` when present, otherwise `sourcePath`) with `test -e "<path>"`.
+`bookside-cli read <id> 1` is the check for whether a book can be read now. `Download this PDF from iCloud first.` also appears when the file no longer exists. Check the path from `books` (`ocrPath` when present, otherwise `sourcePath`) with `test -e "<path>"`.
 
 - The file exists but is cloud-only: run `brctl download "<path>"`, wait for the download, then retry.
 - The file is missing: it was moved, renamed or deleted outside Bookside. Look for another entry with the same title, then list the recorded folder for a file with the same name stem, such as `<stem>_ocr.pdf` or `<stem>_2_ocr.pdf`.

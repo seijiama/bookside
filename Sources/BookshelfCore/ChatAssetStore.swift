@@ -18,11 +18,11 @@ public enum ChatAssetStore {
     public static func importFile(_ source: URL, directory: URL) throws -> ChatAttachment {
         let source = source.resolvingSymlinksInPath()
         let ext = source.pathExtension.lowercased()
-        guard let kind = kind(forExtension: ext) else { throw ShelfError.message("지원하지 않는 자료 형식입니다.") }
+        guard let kind = kind(forExtension: ext) else { throw ShelfError.message("This file type is not supported.") }
         let values = try source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         let limit = ["html", "svg", "mermaid"].contains(kind) ? 2_000_000 : 250_000_000
         guard values.isRegularFile == true, let size = values.fileSize, size <= limit else {
-            throw ShelfError.message("자료를 열 수 없습니다. 시각화 코드는 2MB, 미디어는 250MB 이내로 선택해 주세요.")
+            throw ShelfError.message("The file can't be opened. Choose visualization code up to 2 MB or media up to 250 MB.")
         }
         let root = directory.appendingPathComponent("ChatAssets", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

@@ -3,7 +3,7 @@ import SwiftUI
 enum ReaderAppearance: String, CaseIterable {
     case system, light, dark
     var title: String {
-        switch self { case .system: return "시스템"; case .light: return "밝게"; case .dark: return "어둡게" }
+        switch self { case .system: return "System"; case .light: return "Light"; case .dark: return "Dark" }
     }
     var colorScheme: ColorScheme? {
         switch self { case .system: return nil; case .light: return .light; case .dark: return .dark }
@@ -128,7 +128,7 @@ struct ReaderSearchField: View {
             if !text.isEmpty {
                 Button { text = ""; focused = true } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }.buttonStyle(.plain).accessibilityLabel("\(label) 지우기")
+                }.buttonStyle(.plain).accessibilityLabel("Clear \(label)")
             }
         }
         .font(.system(size: ReaderTokens.controlFont))
@@ -180,18 +180,18 @@ struct ReaderPicker<Value: Hashable>: NSViewRepresentable {
 /// The Help window lists every key the reader answers to, read from the user's current shortcut settings.
 struct KeyboardShortcutsList: View {
     static let windowID = "keyboard-shortcuts"
-    static let windowTitle = "키보드 단축키"
+    static let windowTitle = "Keyboard Shortcuts"
     @ObservedObject var model: AppModel
-    private static let readingKeys = [("이전 / 다음 페이지", "←  →"), ("다음 페이지", "Space / Fn ↓"), ("이전 페이지", "⇧Space / Fn ↑"),
-                                      ("첫 / 마지막 페이지", "Fn ← / Fn →"), ("페이지 안에서 스크롤", "↑  ↓")]
+    private static let readingKeys = [("Previous / Next Page", "←  →"), ("Next Page", "Space / Fn ↓"), ("Previous Page", "⇧Space / Fn ↑"),
+                                      ("First / Last Page", "Fn ← / Fn →"), ("Scroll Within the Page", "↑  ↓")]
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                section("읽는 화면에서") { ForEach(Self.readingKeys, id: \.0) { row($0.0, $0.1) } }
+                section("In the Reading View") { ForEach(Self.readingKeys, id: \.0) { row($0.0, $0.1) } }
                 ForEach(ShortcutGroup.allCases) { group in
                     section(group.title) { ForEach(group.actions) { row($0.title, model.shortcuts[$0].label) } }
                 }
-                Text("읽는 화면의 키는 원문과 텍스트 보기에서 쓸 수 있습니다. 메모나 검색어를 입력하는 동안에는 글 편집 키로 쓰입니다. 단축키는 설정의 단축키 항목에서 바꿀 수 있습니다.")
+                Text("Reading keys work in the PDF and Text views. While you type notes or a search, they edit text instead. Change shortcuts in Settings > Shortcuts.")
                     .font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(width: 420, height: 620)

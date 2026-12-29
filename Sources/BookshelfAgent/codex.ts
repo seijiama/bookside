@@ -90,7 +90,7 @@ class CodexConnection {
 		private request: Request,
 		private signal: AbortSignal,
 	) {
-		if (!request.codexPath) throw new Error("Codex CLI를 먼저 설치해 주세요.");
+		if (!request.codexPath) throw new Error("Install the Codex CLI first.");
 		this.child = startChild(
 			request.codexPath,
 			codexArguments(request),
@@ -115,7 +115,7 @@ class CodexConnection {
 					this.pending.delete(record.id);
 					record.error
 						? request.reject(
-								new Error(record.error.message || "Codex 연결 오류"),
+								new Error(record.error.message || "Codex connection error"),
 							)
 						: request.resolve(record.result);
 				} else if (record.method)
@@ -127,12 +127,12 @@ class CodexConnection {
 		this.child.stderr.on("data", () => {});
 		this.child.on("error", (error) => this.fail(error));
 		this.child.on("close", () =>
-			this.fail(new Error("Codex 연결이 종료됐습니다.")),
+			this.fail(new Error("The Codex connection was closed.")),
 		);
 		signal.addEventListener("abort", this.cancel, { once: true });
 	}
 	private cancel = () => {
-		this.fail(new Error("요청을 중단했습니다."));
+		this.fail(new Error("The request was stopped."));
 		this.close();
 	};
 	private fail(error: Error) {
@@ -149,12 +149,12 @@ class CodexConnection {
 	}
 	call(method: string, params: unknown, timeout = 20000): Promise<any> {
 		if (this.signal.aborted)
-			return Promise.reject(new Error("요청을 중단했습니다."));
+			return Promise.reject(new Error("The request was stopped."));
 		const id = ++this.serial;
 		return new Promise((resolve, reject) => {
 			const timer = setTimeout(() => {
 				this.pending.delete(id);
-				reject(new Error("Codex 연결 시간이 초과됐습니다."));
+				reject(new Error("The Codex connection timed out."));
 			}, timeout);
 			this.pending.set(id, { resolve, reject, timer });
 			this.send({ id, method, params });
@@ -179,10 +179,10 @@ class CodexConnection {
 				account?.type === "chatgpt" ? "subscription" : account ? "api" : "none",
 			label:
 				account?.type === "chatgpt"
-					? `ChatGPT ${account.planType || "구독"} 연결됨`
+					? `ChatGPT ${account.planType || "subscription"} connected`
 					: account
-						? "현재 API 연결입니다. ChatGPT 로그인이 필요합니다."
-						: "ChatGPT 로그인 필요",
+						? "Connected with an API key. Sign in with ChatGPT."
+						: "ChatGPT sign-in required",
 		};
 	}
 	close() {
@@ -210,7 +210,7 @@ export async function codexStatus(
 	emit?: Emit,
 ): Promise<AccountStatus> {
 	if (!request.codexPath)
-		return { connected: false, billing: "none", label: "Codex CLI 설치 필요" };
+		return { connected: false, billing: "none", label: "Codex CLI not installed" };
 	const client = await connection(request, signal);
 	try {
 		const status = await client.status();
@@ -240,7 +240,7 @@ export async function codexLogin(
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const timer = setTimeout(
-				() => reject(new Error("로그인 시간이 초과됐습니다.")),
+				() => reject(new Error("The sign-in timed out.")),
 				240000,
 			);
 			const finish = (error?: Error) => {
@@ -253,7 +253,7 @@ export async function codexLogin(
 					finish(
 						params.success
 							? undefined
-							: new Error("ChatGPT 로그인을 완료하지 못했습니다."),
+							: new Error("The ChatGPT sign-in was not completed."),
 					);
 			};
 			client
@@ -300,7 +300,7 @@ export async function codexChat(
 				models.data?.[0]);
 		if (!selected)
 			throw new Error(
-				"이 계정에서 사용할 수 있는 Codex 모델을 찾지 못했습니다.",
+				"No Codex model is available for this account.",
 			);
 		const thread = await client.call("thread/start", {
 			ephemeral: true,
@@ -335,7 +335,7 @@ export async function codexChat(
 						1000,
 					)
 					.catch(() => {});
-				finish(new Error("답변 시간이 초과됐습니다. 다시 시도해 주세요."));
+				finish(new Error("The answer timed out. Try again."));
 			}, 600000);
 			const finish = (error?: Error) => {
 				if (settled) return;
@@ -351,7 +351,7 @@ export async function codexChat(
 					settled = true;
 					clearTimeout(timer);
 					if (text.trim() || imageCount) resolve(text);
-					else reject(new Error("Codex가 빈 답변을 반환했습니다."));
+					else reject(new Error("Codex returned an empty answer."));
 				}, finish);
 			};
 			client.onFailure = finish;
@@ -381,7 +381,7 @@ export async function codexChat(
 				) {
 					finish(
 						new Error(
-							"학습 전용 연결에서 추가 도구 실행이 요청되어 중단했습니다.",
+							"Stopped because an extra tool was requested in the learning-only connection.",
 						),
 					);
 					client.close();
@@ -411,7 +411,7 @@ export async function codexChat(
 				)
 					emit({
 						type: "activity",
-						message: "이미지를 만들고 있습니다. 잠시 기다려 주세요.",
+						message: "Creating an image. This can take a moment.",
 					});
 				if (
 					method === "item/completed" &&
@@ -425,7 +425,7 @@ export async function codexChat(
 						emit({
 							type: "warning",
 							message:
-								"이미지를 만들지 못했습니다. Codex의 계정 한도 또는 답변 안내를 확인해 주세요.",
+								"The image couldn't be created. Check your Codex account limits or the message in the answer.",
 						});
 					} else {
 						pendingImages = pendingImages.then(async () => {
@@ -459,7 +459,7 @@ export async function codexChat(
 						params.turn?.status === "completed"
 							? undefined
 							: new Error(
-									params.turn?.error?.message ?? "Codex 답변이 중단됐습니다.",
+									params.turn?.error?.message ?? "The Codex answer was interrupted.",
 								),
 					);
 			};

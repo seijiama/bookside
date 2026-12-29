@@ -46,7 +46,7 @@ import BookshelfCore
         var values = AppShortcuts()
         try values.set(AppKeyBinding.unassigned, for: .search)
         XCTAssertNil(values[.search].value)
-        XCTAssertEqual(values[.search].label, "없음")
+        XCTAssertEqual(values[.search].label, "None")
         try values.set(ReaderAction.search.defaultBinding, for: .bookmark)
         XCTAssertThrowsError(try values.restoreDefault(.search), "⌘F now belongs to the bookmark")
         try values.set(AppKeyBinding.unassigned, for: .bookmark)

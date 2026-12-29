@@ -18,21 +18,21 @@ export function validateRequest(input: any): Request {
 		!["status", "login", "chat"].includes(input.action) ||
 		!["claude", "codex"].includes(input.backend)
 	)
-		throw new Error("올바르지 않은 연결 요청입니다.");
+		throw new Error("The connection request is not valid.");
 	if (
 		input.model !== undefined &&
 		(typeof input.model !== "string" ||
 			input.model.length > 160 ||
 			!/^[a-zA-Z0-9][a-zA-Z0-9._:/[\]()-]*$/.test(input.model))
 	)
-		throw new Error("모델 이름을 확인해 주세요.");
+		throw new Error("Check the model name.");
 	if (
 		typeof input.workspace !== "string" ||
 		!isAbsolute(input.workspace) ||
 		typeof input.codexHome !== "string" ||
 		!isAbsolute(input.codexHome)
 	)
-		throw new Error("앱 작업 폴더를 확인해 주세요.");
+		throw new Error("Check the app's working folder.");
 	if (input.action === "chat") {
 		input.skill ??= "auto";
 		if (
@@ -40,13 +40,13 @@ export function validateRequest(input: any): Request {
 			(typeof input.assetDirectory !== "string" ||
 				!isAbsolute(input.assetDirectory))
 		)
-			throw new Error("이미지 보관 폴더를 확인해 주세요.");
+			throw new Error("Check the image folder.");
 		if (
 			typeof input.question !== "string" ||
 			!input.question.trim() ||
 			input.question.length > 10000
 		)
-			throw new Error("질문은 1~10000자로 입력해 주세요.");
+			throw new Error("Enter a question of 1 to 10,000 characters.");
 		if (
 			!input.book ||
 			typeof input.book.text !== "string" ||
@@ -54,7 +54,7 @@ export function validateRequest(input: any): Request {
 			!Number.isInteger(input.book.page) ||
 			input.book.page < 1
 		)
-			throw new Error("책 페이지 정보를 확인해 주세요.");
+			throw new Error("Check the book page information.");
 		if (input.reading !== undefined || input.book.scope !== undefined) {
 			const scope = input.book.scope;
 			if (
@@ -77,7 +77,7 @@ export function validateRequest(input: any): Request {
 						input.book.providedCharacters > 10000))
 			)
 				throw new Error(
-					"책 검색 연결과 질문 범위를 확인해 주세요. 앱을 다시 빌드하거나 설치해야 할 수 있습니다.",
+					"Check the book search connection and the question range. You may need to rebuild or reinstall the app.",
 				);
 		}
 		systemInstructions(input.skill, input.backend);
@@ -91,7 +91,7 @@ export function validateRequest(input: any): Request {
 					m.text.length > 16000,
 			)
 		)
-			throw new Error("대화 기록의 범위를 확인해 주세요.");
+			throw new Error("Check the range of the conversation history.");
 	}
 	return input;
 }
@@ -261,7 +261,7 @@ export async function handle(input: unknown, signal: AbortSignal, emit: Emit) {
 	});
 	const abort = () => agent.abort();
 	signal.addEventListener("abort", abort, { once: true });
-	if (signal.aborted) throw new Error("요청을 중단했습니다.");
+	if (signal.aborted) throw new Error("The request was stopped.");
 	agent.subscribe((event) => {
 		if (
 			event.type === "message_update" &&
@@ -280,8 +280,8 @@ export async function handle(input: unknown, signal: AbortSignal, emit: Emit) {
 		)
 			throw new Error(
 				last?.role === "assistant"
-					? (last.errorMessage ?? "답변이 중단됐습니다.")
-					: "답변이 없습니다.",
+					? (last.errorMessage ?? "The answer was interrupted.")
+					: "There is no answer.",
 			);
 		emit({
 			type: "answer",
@@ -306,7 +306,7 @@ if (import.meta.main || process.argv[1]?.endsWith("bridge.mjs")) {
 	process.stdin.on("data", (chunk) => {
 		input += chunk;
 		if (input.length > 1_000_000) {
-			emit({ type: "error", message: "요청이 너무 큽니다." });
+			emit({ type: "error", message: "The request is too large." });
 			process.exit(1);
 		}
 	});

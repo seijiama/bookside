@@ -15,13 +15,13 @@ enum PiExplanation: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .auto: return "자동"
-        case .explain: return "쉽게 설명"
-        case .compare: return "비교표"
-        case .visualize: return "시각 자료"
-        case .trace: return "막힌 곳 찾기"
-        case .check: return "내 설명 점검"
-        case .pretest: return "예습 질문"
+        case .auto: return "Auto"
+        case .explain: return "Plain Explanation"
+        case .compare: return "Comparison Table"
+        case .visualize: return "Visual"
+        case .trace: return "Find Where I'm Stuck"
+        case .check: return "Check My Explanation"
+        case .pretest: return "Pre-Reading Questions"
         }
     }
     /// Tutoring modes run over several turns: Pi asks, the reader answers in the next message.
@@ -33,10 +33,10 @@ enum PiExplanation: String, CaseIterable, Identifiable {
     func starting(_ requested: PiExplanation?) -> PiExplanation { requested ?? (isTutoring ? .auto : self) }
     var placeholder: String {
         switch self {
-        case .trace: return "막힌 문장을 묻거나 Pi의 확인 질문에 답해 보세요."
-        case .check: return "내 말로 설명하거나 Pi가 짚은 부분을 다시 설명해 보세요."
-        case .pretest: return "지금까지 읽은 쪽에 대해 물어보세요. 추측은 질문 아래에 적습니다."
-        default: return "이 책에 대해 Pi에게 물어보세요."
+        case .trace: return "Ask about a sentence you're stuck on, or answer Pi's question."
+        case .check: return "Explain it in your own words, or rework the part Pi pointed out."
+        case .pretest: return "Ask about the pages you've read so far. Write guesses under each question."
+        default: return "Ask Pi about this book."
         }
     }
     init(skill: String) { self = PiExplanation(rawValue: skill) ?? .auto }
@@ -50,24 +50,24 @@ struct PiStarter: Equatable {
     var mode: PiExplanation? = nil
 
     static let fixed: [PiStarter] = [
-        PiStarter(title: "이 페이지 쉽게 설명해줘", prompt: "이 페이지의 핵심 내용을 작은 예시와 함께 쉽게 설명해줘."),
-        PiStarter(title: "이 장 핵심 정리해줘", prompt: "지금 읽는 장의 핵심 내용을 정리해줘."),
-        PiStarter(title: "확인 퀴즈 내줘", prompt: "지금까지 읽은 내용을 확인하는 퀴즈 3문제를 내줘. 정답은 마지막에 따로 알려줘."),
+        PiStarter(title: "Explain this page simply", prompt: "Explain the key points of this page in simple terms, with a small example."),
+        PiStarter(title: "Summarize this chapter", prompt: "Summarize the key points of the chapter I'm reading."),
+        PiStarter(title: "Quiz me", prompt: "Give me a 3-question quiz on what I've read so far. Put the answers separately at the end."),
     ]
-    static let check = PiStarter(title: "내 설명 점검받기", prompt: "내 말로 설명해 볼게요. 이 책의 관련 쪽과 대조해서 점검해 줘.\n\n내 설명: ", mode: .check)
+    static let check = PiStarter(title: "Check my explanation", prompt: "I'll explain this in my own words. Check it against the relevant pages of this book.\n\nMy explanation: ", mode: .check)
     /// The stuck sentence goes into the question itself, so later answers keep it in the
     /// conversation history after the selection is gone.
     static func trace(selection: String) -> PiStarter {
         let sentence = selection.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let quote = sentence.count > 200 ? String(sentence.prefix(200)) + "…" : sentence
-        return PiStarter(title: "선택한 문장에서 막혔어요", prompt: "“\(quote)”\n이 문장에서 막혔어요. 이 문장이 기대는 개념을 이 책 앞쪽에서 찾아 주세요.", mode: .trace)
+        return PiStarter(title: "I'm stuck on this sentence", prompt: "“\(quote)”\nI'm stuck on this sentence. Find the concepts it depends on earlier in this book.", mode: .trace)
     }
     /// Pre-reading questions for the chapter the reader is opening. The page range in the
     /// question tells Pi which pages lie ahead.
     static func pretest(chapter: BookOutlineEntry) -> PiStarter {
         let title = chapter.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = (title.isEmpty ? "이 장" : "“\(title)”") + "(\(chapter.startPage)~\(chapter.endPage)쪽)"
-        return PiStarter(title: "이 장 예습 질문 받기", prompt: "\(name)을 읽기 전에 풀어 볼 예습 질문 2~3개를 내 주세요. 틀려도 괜찮아요.", mode: .pretest)
+        let name = (title.isEmpty ? "this chapter" : "“\(title)”") + " (pp. \(chapter.startPage)–\(chapter.endPage))"
+        return PiStarter(title: "Get pre-reading questions", prompt: "Give me 2 or 3 pre-reading questions to try before I read \(name). It's fine if I get them wrong.", mode: .pretest)
     }
     /// The trace prompt needs a selected sentence; the check prompt leaves room for the reader's own words.
     static func all(selection: String) -> [PiStarter] {
@@ -95,7 +95,7 @@ struct PiSuggestions: View {
         ForEach(items, id: \.title) { item in
             Button(item.title) { choose(item) }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
-                .help((item.mode.map { "\($0.title) 방식으로 바꾸고 " } ?? "") + "입력창에 넣기: " + item.prompt)
+                .help((item.mode.map { "Switch to \($0.title) and fill in: " } ?? "Fill in: ") + item.prompt)
         }
     }
 }
@@ -111,8 +111,8 @@ struct PiPretestOffer: View {
         HStack(spacing: 2) {
             Button(starter.title) { choose(starter) }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
-                .help("예습 질문 방식으로 바꾸고 입력창에 넣기: " + starter.prompt)
-            ReaderIconButton(symbol: "xmark", label: "예습 질문 제안 닫기", compact: true, action: decline)
+                .help("Switch to Pre-Reading Questions and fill in: " + starter.prompt)
+            ReaderIconButton(symbol: "xmark", label: "Dismiss pre-reading suggestion", compact: true, action: decline)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("pi-pretest-offer")
     }
 }
@@ -127,17 +127,17 @@ struct PiPretestCard: View {
         let revealed = set.questions.filter { $0.revealed != nil }.count
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
-                Text("예습 질문").font(.system(size: ReaderTokens.captionFont, weight: .semibold))
+                Text("Pre-Reading Questions").font(.system(size: ReaderTokens.captionFont, weight: .semibold))
                 Spacer(minLength: 4)
                 if !set.questions.isEmpty {
-                    Text("\(revealed)/\(set.questions.count) 공개").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(revealed) of \(set.questions.count) revealed").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             ForEach(Array(set.questions.enumerated()), id: \.element.id) { index, item in
                 PiPretestRow(number: index + 1, item: item, commit: { commitGuess(item.id, $0) }, openPage: openPage)
             }
             if set.dropped > 0 {
-                Text(set.questions.isEmpty ? "답이 있는 쪽을 확인한 질문이 없어 보여 드릴 질문이 없습니다." : "답이 있는 쪽을 확인하지 못한 질문 \(set.dropped)개는 뺐습니다.")
+                Text(set.questions.isEmpty ? "There are no questions to show, because no answer page could be confirmed." : "Left out \(counted(set.dropped, "question")) because the answer page couldn't be confirmed.")
                     .font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -158,19 +158,19 @@ private struct PiPretestRow: View {
             Text("\(number). \(item.question)").font(.system(size: ReaderTokens.bodyFont, weight: .medium)).lineSpacing(3)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if item.revealed == nil {
-                TextField("읽기 전에 추측해 보세요", text: $guess, axis: .vertical)
+                TextField("Guess before you read", text: $guess, axis: .vertical)
                     .textFieldStyle(.roundedBorder).font(.system(size: ReaderTokens.controlFont)).lineLimit(1...4)
                     .onChange(of: guess) { _, value in commit(value) }
-                    .accessibilityLabel("질문 \(number) 추측")
-                Label("읽다가 답이 나오는 쪽에 이르면 답이 열립니다.", systemImage: "lock")
+                    .accessibilityLabel("Guess for question \(number)")
+                Label("The answer appears when you reach its page.", systemImage: "lock")
                     .font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
             } else {
-                Button("\(item.answerPage)쪽에 나온 답") { openPage(item.answerPage) }
+                Button("Answer on p. \(item.answerPage)") { openPage(item.answerPage) }
                     .buttonStyle(.plain).foregroundStyle(ReaderStyle.accent).font(.system(size: ReaderTokens.detailFont, weight: .semibold))
-                    .help("\(item.answerPage)쪽으로 이동합니다.")
+                    .help("Go to p. \(item.answerPage)")
                 Text(item.answer).font(.system(size: ReaderTokens.controlFont)).lineSpacing(3)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                Text("내 추측: " + ((item.guess?.isEmpty ?? true) ? "적지 않음" : item.guess!))
+                Text("Your guess: " + ((item.guess?.isEmpty ?? true) ? "none" : item.guess!))
                     .font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }.onAppear { guess = item.guess ?? "" }
@@ -184,19 +184,19 @@ struct PiConnectionNotice: View {
     let recheck: () -> Void
     private var title: String {
         switch block {
-        case .nodeMissing: return "Node.js가 필요합니다"
-        case .bridgeMissing: return "Pi 실행 모듈이 없습니다"
-        case .accountDisconnected(let backend): return "\(backend.title) 계정을 연결해 주세요"
-        default: return "연결 상태를 확인하지 못했습니다"
+        case .nodeMissing: return "Node.js is required"
+        case .bridgeMissing: return "The Pi module is missing"
+        case .accountDisconnected(let backend): return "Connect your \(backend.title) account"
+        default: return "The connection couldn't be checked"
         }
     }
     private var detail: String {
         switch block {
-        case .nodeMissing: return "Pi는 Node.js 22.19 이상에서 Claude Code나 Codex를 실행합니다. 설치한 뒤 연결 상태를 다시 확인해 주세요."
-        case .bridgeMissing: return "이 빌드에는 Pi 연결 모듈이 들어 있지 않습니다. Bookside를 다시 설치해 주세요."
+        case .nodeMissing: return "Pi runs Claude Code or Codex with Node.js 22.19 or later. Install it, then check the connection again."
+        case .bridgeMissing: return "This build doesn't include the Pi module. Reinstall Bookside."
         case .accountDisconnected(let backend):
-            return "Pi는 공식 \(backend == .claude ? "Claude Code" : "Codex") 로그인으로 답합니다. 설정의 Pi 탭에서 계정을 연결하거나 다른 실행기를 고를 수 있습니다."
-        default: return "설정의 Pi 탭에서 계정과 실행기 상태를 확인할 수 있습니다."
+            return "Pi answers through the official \(backend == .claude ? "Claude Code" : "Codex") sign-in. Connect an account or choose another runner in Settings > Pi."
+        default: return "Check your account and runner in Settings > Pi."
         }
     }
     var body: some View {
@@ -206,9 +206,9 @@ struct PiConnectionNotice: View {
                 Text(detail).font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Button("연결하기", action: connect).buttonStyle(.borderedProminent)
-                        .help("설정의 Pi 탭을 엽니다.")
-                    if block != .bridgeMissing { Button("다시 확인", action: recheck).help("연결 상태를 다시 확인합니다.") }
+                    Button("Connect", action: connect).buttonStyle(.borderedProminent)
+                        .help("Opens the Pi tab in Settings.")
+                    if block != .bridgeMissing { Button("Check Again", action: recheck).help("Checks the connection again.") }
                 }.controlSize(.small).padding(.top, 2)
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("pi-connection-card")
@@ -242,7 +242,7 @@ struct PiStatusMark: View {
     let kind: Kind
     var body: some View {
         switch kind {
-        case .running: ProgressView().controlSize(.mini).accessibilityLabel("진행 중")
+        case .running: ProgressView().controlSize(.mini).accessibilityLabel("In progress")
         case .needsYou: Image(systemName: "smallcircle.filled.circle").font(.system(size: ReaderTokens.footnoteFont, weight: .semibold)).foregroundStyle(.orange)
         case .done: Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.green)
         case .settled: Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.tertiary)
@@ -250,7 +250,7 @@ struct PiStatusMark: View {
     }
 }
 
-/// One tool step: "● 책 읽기 (27~29쪽)" with its result "└ 3쪽 읽음" underneath.
+/// One tool step: "● Read book (pp. 27–29)" with its result "└ Read 3 pages" underneath.
 struct PiStepRow: View {
     let step: ChatStep
     private var mark: PiStatusMark.Kind {
@@ -263,10 +263,10 @@ struct PiStepRow: View {
     }
     private var stateLabel: String {
         switch step.state {
-        case "running": return "진행 중"
-        case "done": return "완료"
-        case "failed": return "완료하지 못함"
-        default: return "중단됨"
+        case "running": return "In progress"
+        case "done": return "Done"
+        case "failed": return "Not finished"
+        default: return "Stopped"
         }
     }
     var body: some View {
@@ -280,14 +280,14 @@ struct PiStepRow: View {
     }
 }
 
-/// Muted line that closes a turn, e.g. "12초 동안 작업, 오후 9:41 완료, Claude / Sonnet".
+/// Muted line that closes a turn, e.g. "Worked for 12s, finished 9:41 PM, Claude / Sonnet".
 enum PiTurnWording {
     static func duration(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded()))
-        if total < 60 { return "\(total)초" }
-        if total < 3600 { return total % 60 == 0 ? "\(total / 60)분" : "\(total / 60)분 \(total % 60)초" }
+        if total < 60 { return "\(total)s" }
+        if total < 3600 { return total % 60 == 0 ? "\(total / 60)m" : "\(total / 60)m \(total % 60)s" }
         let minutes = total % 3600 / 60
-        return minutes == 0 ? "\(total / 3600)시간" : "\(total / 3600)시간 \(minutes)분"
+        return minutes == 0 ? "\(total / 3600)h" : "\(total / 3600)h \(minutes)m"
     }
     static func clock(_ time: Double, now: Date = Date()) -> String {
         let date = Date(timeIntervalSince1970: time)
@@ -297,15 +297,15 @@ enum PiTurnWording {
     /// Replies saved before turns were timed only name their state and speaker.
     static func finished(_ message: BookChatMessage, speaker: String, now: Date = Date()) -> String {
         var parts: [String] = []
-        if let finished = message.finished { parts.append(duration(finished - message.created) + " 동안 작업") }
+        if let finished = message.finished { parts.append("Worked for " + duration(finished - message.created)) }
         switch message.state {
-        case "complete": if let finished = message.finished { parts.append(clock(finished, now: now) + " 완료") }
-        case "failed": parts.append("완료하지 못함")
-        default: parts.append("중단됨")
+        case "complete": if let finished = message.finished { parts.append("finished " + clock(finished, now: now)) }
+        case "failed": parts.append(parts.isEmpty ? "Not finished" : "not finished")
+        default: parts.append(parts.isEmpty ? "Stopped" : "stopped")
         }
         return (parts + [speaker]).joined(separator: ", ")
     }
     static func running(started: Double, writing: Bool, now: Date) -> String {
-        (writing ? "답변 쓰는 중, " : "생각하는 중, ") + duration(now.timeIntervalSince1970 - started)
+        (writing ? "Writing, " : "Thinking, ") + duration(now.timeIntervalSince1970 - started)
     }
 }

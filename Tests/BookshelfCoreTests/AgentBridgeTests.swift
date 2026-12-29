@@ -42,7 +42,7 @@ final class AgentBridgeTests: XCTestCase {
             for try await event in bridge.events(for: AgentRequest(action: "status", backend: .claude, directory: root)) { events.append(event.type) }
             XCTFail("A nonzero exit after stdout EOF must still report an executor failure")
         } catch {
-            XCTAssertTrue(error.localizedDescription.contains("AI 실행기가 종료됐습니다."))
+            XCTAssertTrue(error.localizedDescription.contains("The AI runner exited."))
         }
         XCTAssertEqual(events, ["done"])
     }

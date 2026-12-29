@@ -17,9 +17,9 @@ func runBookReadingMCP(store: LibraryStore, bookID: String, scope: BookReadingSc
     try await serveReadOnlyTools(tools) { params in
         let args = params.arguments ?? [:]
         let allowed: Set<String> = params.name == "search_book" ? ["query", "start_page"] : params.name == "read_pages" ? ["start_page", "end_page", "offset"] : []
-        guard Set(args.keys).isSubset(of: allowed) else { throw ShelfError.message("허용되지 않은 도구 인자입니다.") }
+        guard Set(args.keys).isSubset(of: allowed) else { throw ShelfError.message("This tool argument is not allowed.") }
         for key in ["start_page", "end_page", "offset"] where args[key] != nil {
-            guard args[key]?.intValue != nil else { throw ShelfError.message("페이지와 offset은 정수여야 합니다.") }
+            guard args[key]?.intValue != nil else { throw ShelfError.message("The page and offset must be integers.") }
         }
         return try await session.call(params.name, query: args["query"]?.stringValue, startPage: args["start_page"]?.intValue, endPage: args["end_page"]?.intValue, offset: args["offset"]?.intValue)
     }

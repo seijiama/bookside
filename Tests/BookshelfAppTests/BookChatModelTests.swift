@@ -207,21 +207,21 @@ import BookshelfCore
         XCTAssertTrue(PiComposerBlock.nodeMissing.needsConnection)
         XCTAssertFalse(PiComposerBlock.checkingAccount(.codex).needsConnection)
         XCTAssertFalse(PiComposerBlock.choosingRange.needsConnection)
-        XCTAssertEqual(BookReadingScope(mode: "book", startPage: 1, endPage: 90).composerLabel(currentPage: 27), "이 책 전체, 27쪽에서")
-        XCTAssertEqual(BookReadingScope(mode: "page", startPage: 27, endPage: 27).composerLabel(currentPage: 27), "현재 쪽(27쪽)")
-        XCTAssertEqual(BookReadingScope(mode: "range", startPage: 27, endPage: 40).composerLabel(currentPage: 30), "27~40쪽")
-        XCTAssertEqual(PiExplanation(skill: "auto").title, "자동"); XCTAssertEqual(PiExplanation(skill: "unknown"), .auto)
-        XCTAssertEqual(PiExplanation.allCases.map(\.title), ["자동", "쉽게 설명", "비교표", "시각 자료", "막힌 곳 찾기", "내 설명 점검", "예습 질문"])
+        XCTAssertEqual(BookReadingScope(mode: "book", startPage: 1, endPage: 90).composerLabel(currentPage: 27), "Whole book, at p. 27")
+        XCTAssertEqual(BookReadingScope(mode: "page", startPage: 27, endPage: 27).composerLabel(currentPage: 27), "Current page (p. 27)")
+        XCTAssertEqual(BookReadingScope(mode: "range", startPage: 27, endPage: 40).composerLabel(currentPage: 30), "pp. 27–40")
+        XCTAssertEqual(PiExplanation(skill: "auto").title, "Auto"); XCTAssertEqual(PiExplanation(skill: "unknown"), .auto)
+        XCTAssertEqual(PiExplanation.allCases.map(\.title), ["Auto", "Plain Explanation", "Comparison Table", "Visual", "Find Where I'm Stuck", "Check My Explanation", "Pre-Reading Questions"])
     }
     func testStartingPromptsSwitchTutoringModesWithoutSending() throws {
-        XCTAssertEqual(PiStarter.all(selection: "").map(\.title), ["이 페이지 쉽게 설명해줘", "이 장 핵심 정리해줘", "확인 퀴즈 내줘", "내 설명 점검받기"])
+        XCTAssertEqual(PiStarter.all(selection: "").map(\.title), ["Explain this page simply", "Summarize this chapter", "Quiz me", "Check my explanation"])
         XCTAssertEqual(PiStarter.all(selection: " \n ").count, 4, "Whitespace is not a selected sentence")
         let stuck = try XCTUnwrap(PiStarter.all(selection: "드립 속도는\n  수두에 따라 변한다.").first)
-        XCTAssertEqual(stuck.title, "선택한 문장에서 막혔어요"); XCTAssertEqual(stuck.mode, .trace)
+        XCTAssertEqual(stuck.title, "I'm stuck on this sentence"); XCTAssertEqual(stuck.mode, .trace)
         XCTAssertTrue(stuck.prompt.hasPrefix("“드립 속도는 수두에 따라 변한다.”\n"), "The stuck sentence stays in the question history")
         let long = PiStarter.trace(selection: String(repeating: "가", count: 500)).prompt
         XCTAssertTrue(long.contains(String(repeating: "가", count: 200) + "…”")); XCTAssertFalse(long.contains(String(repeating: "가", count: 201)))
-        XCTAssertEqual(PiStarter.check.mode, .check); XCTAssertTrue(PiStarter.check.prompt.hasSuffix("내 설명: "))
+        XCTAssertEqual(PiStarter.check.mode, .check); XCTAssertTrue(PiStarter.check.prompt.hasSuffix("My explanation: "))
         // A tutoring chip switches the mode; a plain prompt leaves a tutoring mode but keeps a chosen format.
         XCTAssertEqual(PiExplanation.compare.starting(.trace), .trace)
         XCTAssertEqual(PiExplanation.trace.starting(nil), .auto)
@@ -230,9 +230,9 @@ import BookshelfCore
         XCTAssertEqual(PiExplanation.allCases.filter(\.isTutoring), [.trace, .check, .pretest])
         XCTAssertEqual(PiExplanation.pretest.starting(nil), .auto)
         let chapter = PiStarter.pretest(chapter: BookOutlineEntry(title: " 2장 방울 박자 ", startPage: 5, endPage: 8, depth: 0))
-        XCTAssertEqual(chapter.title, "이 장 예습 질문 받기"); XCTAssertEqual(chapter.mode, .pretest)
-        XCTAssertEqual(chapter.prompt, "“2장 방울 박자”(5~8쪽)을 읽기 전에 풀어 볼 예습 질문 2~3개를 내 주세요. 틀려도 괜찮아요.")
-        XCTAssertTrue(PiStarter.pretest(chapter: BookOutlineEntry(title: "", startPage: 2, endPage: 4, depth: 0)).prompt.hasPrefix("이 장(2~4쪽)"))
+        XCTAssertEqual(chapter.title, "Get pre-reading questions"); XCTAssertEqual(chapter.mode, .pretest)
+        XCTAssertEqual(chapter.prompt, "Give me 2 or 3 pre-reading questions to try before I read “2장 방울 박자” (pp. 5–8). It's fine if I get them wrong.")
+        XCTAssertTrue(PiStarter.pretest(chapter: BookOutlineEntry(title: "", startPage: 2, endPage: 4, depth: 0)).prompt.contains("before I read this chapter (pp. 2–4)."))
         XCTAssertNotEqual(PiExplanation.trace.placeholder, PiExplanation.auto.placeholder)
     }
     func testPretestAnswersOpenAtTheirPageWithoutARequestAndSurviveRelaunch() async throws {
@@ -275,7 +275,7 @@ import BookshelfCore
         XCTAssertEqual(reply.pretest?.questions.map(\.answerPage), [6, 8]); XCTAssertEqual(reply.pretest?.dropped, 1)
         XCTAssertFalse(chat.offersPretest(at: 5), "A chapter with a set is not offered again"); XCTAssertTrue(chat.offersPretest(at: 9))
         let first = try XCTUnwrap(reply.pretest?.questions.first), second = try XCTUnwrap(reply.pretest?.questions.last)
-        XCTAssertFalse(chat.transcript().contains("은바늘")); XCTAssertTrue(chat.transcript().contains("답: 아직 읽지 않은 쪽에 있습니다."))
+        XCTAssertFalse(chat.transcript().contains("은바늘")); XCTAssertTrue(chat.transcript().contains("Answer: on a page you haven't reached yet."))
         chat.setGuess("북소리", question: first.id)
         chat.reachPage(9, bookID: "another-book"); XCTAssertNil(chat.messages.last?.pretest?.questions.first?.revealed)
         chat.reachPage(6, bookID: book.id)
@@ -368,7 +368,7 @@ import BookshelfCore
         let chat = BookChatModel(store: store)
         XCTAssertTrue(chat.selectBook(book.id))
         XCTAssertEqual(chat.speaker(of: answer), "Claude / sonnet")
-        XCTAssertEqual(chat.transcript(), "질문 (27쪽)\n질문\n\nClaude / sonnet\n답\n\nCodex / 자동\n다른 답\n\n자료: 강의.m4a")
+        XCTAssertEqual(chat.transcript(), "Question (p. 27)\n질문\n\nClaude / sonnet\n답\n\nCodex / Auto\n다른 답\n\nFiles: 강의.m4a")
     }
     func testToolActivityBecomesPersistentStepsWithResults() async throws {
         guard let node = AgentRuntime.findExecutable("node") else { throw XCTSkip("Node.js not installed") }
@@ -383,10 +383,10 @@ import BookshelfCore
         let input='';process.stdin.on('data',c=>input+=c);process.stdin.on('end',()=>{
           const r=JSON.parse(input),emit=e=>console.log(JSON.stringify(e));
           const reading=(read,source)=>emit({type:'reading',reading:{bookID:r.book.id,scope:r.book.scope,readPages:read,sourcePages:source,emptyPages:[]}});
-          emit({type:'activity',message:'책에서 관련 내용을 찾고 있습니다.'});reading([],[3,4]);emit({type:'activity',message:''});
-          emit({type:'activity',message:'3~4쪽을 읽고 있습니다.'});reading([3,4],[3,4]);emit({type:'activity',message:''});
-          emit({type:'activity',message:'읽은 범위를 확인하고 있습니다.'});reading([3,4],[3,4]);emit({type:'activity',message:''});
-          emit({type:'activity',message:'책의 목차를 확인하고 있습니다.'});
+          emit({type:'activity',message:'Searching the book for relevant pages.'});reading([],[3,4]);emit({type:'activity',message:''});
+          emit({type:'activity',message:'Reading pages 3–4.'});reading([3,4],[3,4]);emit({type:'activity',message:''});
+          emit({type:'activity',message:'Checking which pages were read.'});reading([3,4],[3,4]);emit({type:'activity',message:''});
+          emit({type:'activity',message:'Checking the table of contents.'});
           emit({type:'answer',text:'Verified [p. 3]'});emit({type:'done'});
         });
         """.write(to: script, atomically: true, encoding: .utf8)
@@ -398,45 +398,45 @@ import BookshelfCore
         let reply = try XCTUnwrap(chat.messages.last)
         XCTAssertNil(chat.errorMessage); XCTAssertNotNil(reply.finished)
         let steps = try XCTUnwrap(reply.steps)
-        XCTAssertEqual(steps.map(\.title), ["책 검색", "책 읽기", "읽은 범위 확인", "목차 확인"])
-        XCTAssertEqual(steps.map(\.detail), [nil, "3~4쪽", nil, nil])
-        XCTAssertEqual(steps.map(\.result), ["관련 쪽 2곳 찾음", "2쪽 읽음", "본문 2/3쪽 확인", nil])
+        XCTAssertEqual(steps.map(\.title), ["Search book", "Read book", "Check pages read", "Check contents"])
+        XCTAssertEqual(steps.map(\.detail), [nil, "pp. 3–4", nil, nil])
+        XCTAssertEqual(steps.map(\.result), ["Found 2 relevant pages", "Read 2 pages", "Read 2 of 3 pages", nil])
         // The outline call never reported its end; a completed reply settles it as done.
         XCTAssertEqual(steps.map(\.state), ["done", "done", "done", "done"])
         let reopened = BookChatModel(store: try LibraryStore(directory: store.directory))
         XCTAssertTrue(reopened.selectBook(book.id)); XCTAssertEqual(reopened.messages.last?.steps, steps)
     }
     func testStepWordingFollowsTheBridgeSentences() {
-        XCTAssertEqual(PiStepWording.step(for: "27~29쪽을 읽고 있습니다.").detail, "27~29쪽")
-        XCTAssertEqual(PiStepWording.step(for: "5쪽을 읽고 있습니다.").title, "책 읽기")
-        XCTAssertEqual(PiStepWording.step(for: "이미지를 만들고 있습니다. 잠시 기다려 주세요.").kind, "image")
-        XCTAssertEqual(PiStepWording.step(for: "새로운 작업을 하고 있습니다.").title, "새로운 작업을 하고 있습니다")
+        XCTAssertEqual(PiStepWording.step(for: "Reading pages 27–29.").detail, "pp. 27–29")
+        XCTAssertEqual(PiStepWording.step(for: "Reading page 5.").title, "Read book")
+        XCTAssertEqual(PiStepWording.step(for: "Creating an image. This can take a moment.").kind, "image")
+        XCTAssertEqual(PiStepWording.step(for: "Doing something new.").title, "Doing something new")
         let scope = BookReadingScope(mode: "book", startPage: 1, endPage: 10)
         let before = BookReadingCoverage(bookID: "b", scope: scope, readPages: [1], sourcePages: [1])
         let after = BookReadingCoverage(bookID: "b", scope: scope, readPages: [1], sourcePages: [1, 2], emptyPages: [2])
-        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "2쪽을 읽고 있습니다."), before: before, after: after), "1쪽 일부 읽음, 글자 없는 쪽 1")
-        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "책에서 관련 내용을 찾고 있습니다."), before: after, after: after), "새로 찾은 쪽 없음")
+        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "Reading page 2."), before: before, after: after), "Read part of 1 page, 1 page without text")
+        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "Searching the book for relevant pages."), before: after, after: after), "No new pages found")
         // Pages read earlier in the session still count for the call that read them again.
         let reread = BookReadingCoverage(bookID: "b", scope: scope, readPages: [1, 2, 3], sourcePages: [1, 2, 3])
-        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "1~3쪽을 읽고 있습니다."), before: reread, after: reread), "3쪽 읽음")
+        XCTAssertEqual(PiStepWording.result(for: PiStepWording.step(for: "Reading pages 1–3."), before: reread, after: reread), "Read 3 pages")
     }
     func testTurnSummaryNamesDurationStateAndSpeaker() {
-        XCTAssertEqual(PiTurnWording.duration(8.4), "8초")
-        XCTAssertEqual(PiTurnWording.duration(724), "12분 4초")
-        XCTAssertEqual(PiTurnWording.duration(3720), "1시간 2분")
+        XCTAssertEqual(PiTurnWording.duration(8.4), "8s")
+        XCTAssertEqual(PiTurnWording.duration(724), "12m 4s")
+        XCTAssertEqual(PiTurnWording.duration(3720), "1h 2m")
         var reply = BookChatMessage(role: "assistant", text: "답", backend: "claude", page: 3)
         let now = Date(timeIntervalSince1970: reply.created + 12)
         reply.finished = reply.created + 12
         XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Claude / Sonnet", now: now),
-                       "12초 동안 작업, \(PiTurnWording.clock(reply.created + 12, now: now)) 완료, Claude / Sonnet")
+                       "Worked for 12s, finished \(PiTurnWording.clock(reply.created + 12, now: now)), Claude / Sonnet")
         reply.state = "failed"
-        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Codex / 자동", now: now), "12초 동안 작업, 완료하지 못함, Codex / 자동")
+        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Codex / Auto", now: now), "Worked for 12s, not finished, Codex / Auto")
         // Replies saved before turns were timed keep only their state and speaker.
         reply.finished = nil; reply.state = "complete"
-        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Claude / 자동", now: now), "Claude / 자동")
+        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Claude / Auto", now: now), "Claude / Auto")
         reply.state = "interrupted"
-        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Claude / 자동", now: now), "중단됨, Claude / 자동")
-        XCTAssertEqual(PiTurnWording.running(started: 100, writing: false, now: Date(timeIntervalSince1970: 108)), "생각하는 중, 8초")
-        XCTAssertEqual(PiTurnWording.running(started: 100, writing: true, now: Date(timeIntervalSince1970: 112)), "답변 쓰는 중, 12초")
+        XCTAssertEqual(PiTurnWording.finished(reply, speaker: "Claude / Auto", now: now), "Stopped, Claude / Auto")
+        XCTAssertEqual(PiTurnWording.running(started: 100, writing: false, now: Date(timeIntervalSince1970: 108)), "Thinking, 8s")
+        XCTAssertEqual(PiTurnWording.running(started: 100, writing: true, now: Date(timeIntervalSince1970: 112)), "Writing, 12s")
     }
 }

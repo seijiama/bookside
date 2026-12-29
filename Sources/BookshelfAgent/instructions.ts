@@ -25,31 +25,31 @@ Explain in your own words and quote source text sparingly. Offer a short compreh
 export const learningSkills = {
 	auto: {
 		name: "Automatic explanation",
-		title: "알아서 설명",
+		title: "Auto",
 		instructions:
 			"Choose the most useful form of explanation yourself. Do not ask the user to choose a format or perform routine steps. Use concise prose for a direct question, a Markdown table for comparisons, Mermaid for processes and relationships, SVG for precise static figures, or self-contained HTML when interaction makes a concept clearer. Use image generation when an illustration materially helps and the runtime supports it. Combine formats only when each adds understanding. Answer and produce the useful material now; do not merely offer to make it. Respect an explicit user format request over this automatic choice. Verify that tables are well formed, diagram labels are quoted, and visual code fences are complete before finishing.",
 	},
 	explain: {
 		name: "Plain explanation",
-		title: "쉽게 설명",
+		title: "Plain Explanation",
 		instructions:
 			"Explain the key concept, any necessary prerequisite, and one small example within the requested length. Add a comprehension check only when the user asks for one.",
 	},
 	compare: {
 		name: "Comparison table",
-		title: "비교표",
+		title: "Comparison Table",
 		instructions:
 			"Identify the items and shared comparison criteria. Use a concise Markdown table and explain why the differences matter. Mark inferences that the supplied text does not establish.",
 	},
 	visualize: {
 		name: "Visual explanation",
-		title: "시각 자료로 설명",
+		title: "Visual",
 		instructions:
 			"Choose a concise visual that helps answer the question. Prefer a fenced mermaid diagram for processes or relationships. Keep labels short, quote node labels, and keep each statement on its own line. Use self-contained SVG or interactive HTML when they explain the idea better. Follow the visual with a brief plain-language reading guide. Never generate shell commands or claim to create files.",
 	},
 	trace: {
 		name: "Stuck-point trace",
-		title: "막힌 곳 찾기",
+		title: "Find Where I'm Stuck",
 		instructions: `The reader is stuck on a sentence, usually the selection. Find which earlier idea in this book they are missing. This mode runs over several turns and replaces the general order of prerequisites, example and concept.
 Start of a trace (a new stuck sentence):
 1. Quote the stuck sentence in a few words so later turns keep it. Name the 2-5 concepts it depends on, using the book's own terms.
@@ -71,7 +71,7 @@ Mark every explanation that does not come from the book as added from outside th
 	},
 	check: {
 		name: "Explanation check",
-		title: "내 설명 점검",
+		title: "Check My Explanation",
 		instructions: `The reader explains a concept in their own words, in the message or in a quoted note. Check the explanation against the pages of this book that cover the concept. This mode runs over several turns.
 1. Identify the concept. Search the book for it, then read the matching pages and their neighbors. If the reader has not written an explanation yet, or the concept is unclear, ask them to write it, then stop.
 2. Privately list the points those pages make about the concept. Compare the reader's explanation with the list. Grade only against the book: when your general knowledge differs from the book, follow the book.
@@ -83,7 +83,7 @@ Mark everything you add that the pages do not say as added from outside the book
 	},
 	pretest: {
 		name: "Pre-reading questions",
-		title: "예습 질문",
+		title: "Pre-Reading Questions",
 		instructions: `The reader is at the start of a chapter. A guess made before reading helps them notice the answer when they reach it, so wrong guesses are expected. The reader's position is the book's current page. This mode runs over several turns.
 When the latest message asks for pre-reading questions:
 1. Read the pages of the named chapter that come after the reader's position, inside the allowed range.
@@ -116,7 +116,7 @@ export function systemInstructions(
 	hasBookTools = false,
 ): string {
 	const selected = learningSkills[skill as keyof typeof learningSkills];
-	if (!selected) throw new Error("지원하지 않는 학습 스킬입니다.");
+	if (!selected) throw new Error("This learning skill is not supported.");
 	return (
 		learningInstructions +
 		"\n" +

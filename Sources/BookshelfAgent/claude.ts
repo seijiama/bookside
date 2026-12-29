@@ -24,7 +24,7 @@ export async function claudeStatus(
 		return {
 			connected: false,
 			billing: "none",
-			label: "Claude Code 설치 필요",
+			label: "Claude Code not installed",
 		};
 	const raw = await collect(
 		request.claudePath,
@@ -49,10 +49,10 @@ export async function claudeStatus(
 		connected: Boolean(subscription),
 		billing: subscription ? "subscription" : status.loggedIn ? "api" : "none",
 		label: subscription
-			? `Claude ${status.subscriptionType || "구독"} 연결됨`
+			? `Claude ${status.subscriptionType || "subscription"} connected`
 			: status.loggedIn
-				? "현재 API 연결입니다. 구독 로그인이 필요합니다."
-				: "Claude 로그인 필요",
+				? "Connected with an API key. Sign in with a subscription."
+				: "Claude sign-in required",
 	};
 }
 
@@ -127,12 +127,12 @@ export async function claudeChat(
 		const readingCalls = new Map<string, string>();
 		const expectedTools = request.reading ? claudeBookTools : [];
 		const cancel = () => {
-			error = new Error("답변 생성을 중단했습니다.");
+			error = new Error("The answer was stopped.");
 			stopChild(child);
 		};
 		const timer = setTimeout(
 			() => {
-				error = new Error("답변 시간이 초과됐습니다. 다시 시도할 수 있습니다.");
+				error = new Error("The answer timed out. You can try again.");
 				stopChild(child);
 			},
 			request.reading ? 600000 : 150000,
@@ -157,7 +157,7 @@ export async function claudeChat(
 						(record.skills ?? []).length
 					) {
 						error = new Error(
-							"학습 전용 실행에 예상하지 않은 도구가 로드되어 중단했습니다.",
+							"Stopped because an unexpected tool was loaded in the learning-only session.",
 						);
 						stopChild(child);
 					}
@@ -171,7 +171,7 @@ export async function claudeChat(
 				for (const block of record.message?.content ?? []) {
 					if (record.type === "assistant" && block.type === "tool_use") {
 						if (!expectedTools.includes(block.name)) {
-							error = new Error("허용되지 않은 도구 요청을 중단했습니다.");
+							error = new Error("Stopped a tool request that is not allowed.");
 							stopChild(child);
 							return;
 						}
@@ -243,7 +243,7 @@ export async function claudeChat(
 					if (record.is_error || record.subtype !== "success")
 						error = new Error(
 							redact(
-								(record.errors ?? [record.result ?? "답변 생성 실패"]).join(
+								(record.errors ?? [record.result ?? "The answer failed"]).join(
 									"\n",
 								),
 							),
@@ -267,7 +267,7 @@ export async function claudeChat(
 			signal.removeEventListener("abort", cancel);
 			if (error) reject(error);
 			else if (code !== 0 || result === undefined || !result.trim())
-				reject(new Error("Claude가 완성된 답변을 반환하지 않았습니다."));
+				reject(new Error("Claude did not return a complete answer."));
 			else resolve(result);
 		});
 		child.stdin.end(prompt);
@@ -279,7 +279,7 @@ export async function claudeLogin(
 	signal: AbortSignal,
 	emit: Emit,
 ) {
-	if (!request.claudePath) throw new Error("Claude Code를 먼저 설치해 주세요.");
+	if (!request.claudePath) throw new Error("Install Claude Code first.");
 	await new Promise<void>((resolve, reject) => {
 		const child = startChild(
 			request.claudePath!,
@@ -289,7 +289,7 @@ export async function claudeLogin(
 		let latest = "";
 		const cancel = () => {
 			stopChild(child);
-			reject(new Error("로그인을 취소했습니다."));
+			reject(new Error("The sign-in was canceled."));
 		};
 		const timer = setTimeout(cancel, 240000);
 		signal.addEventListener("abort", cancel, { once: true });
@@ -314,7 +314,7 @@ export async function claudeLogin(
 			signal.removeEventListener("abort", cancel);
 			code === 0
 				? resolve()
-				: reject(new Error("Claude 공식 로그인을 완료하지 못했습니다."));
+				: reject(new Error("The official Claude sign-in was not completed."));
 		});
 	});
 	return claudeStatus(request, signal);

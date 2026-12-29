@@ -26,13 +26,13 @@ lines = []
 while time.monotonic() < deadline:
     if selector.select(timeout=1):
         line = process.stderr.readline(); lines.append(line)
-        if 'Mac에서' in line:
+        if 'on this Mac' in line:
             started = True
             process.send_signal(signal.SIGINT)
             break
 assert started, ''.join(lines)
 out, err = process.communicate(timeout=20)
-assert process.returncode != 0 and '취소' in err, (process.returncode, out, err)
+assert process.returncode != 0 and 'canceled' in err, (process.returncode, out, err)
 assert not output.exists()
 assert not list(work.glob('*.partial.pdf'))
 assert hashlib.sha256(source.read_bytes()).hexdigest() == original_hash

@@ -62,7 +62,7 @@ import BookshelfCore
     }
     var account: AgentAccountStatus? { accounts[backend] }
     var selectedModel: String { selectedModels[backend] ?? "" }
-    var modelTitle: String { models[backend]?.first(where: { $0.id == selectedModel })?.label ?? (selectedModel.isEmpty ? "자동" : selectedModel) }
+    var modelTitle: String { models[backend]?.first(where: { $0.id == selectedModel })?.label ?? (selectedModel.isEmpty ? "Auto" : selectedModel) }
     var contextUsage: AgentContextUsage? { messages.last(where: { $0.role == "assistant" && $0.backend == backend.rawValue && $0.usage != nil })?.usage }
     @discardableResult func selectBook(_ id: String) -> Bool {
         guard id != bookID else { return true }
@@ -128,7 +128,7 @@ import BookshelfCore
         guard !busy, selectBook(context.id), persist() else { return }
         let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
-        guard question.utf16.count <= 10000 else { errorMessage = "질문은 10000자 이내로 입력해 주세요."; return }
+        guard question.utf16.count <= 10000 else { errorMessage = "Keep the question to 10,000 characters or fewer."; return }
         let history = messages.filter {
             $0.state == "complete" && !$0.conversationText.isEmpty && $0.backend != "local" &&
             (context.scope == nil || context.scope?.mode == "book" || $0.scope == context.scope)
@@ -229,7 +229,7 @@ import BookshelfCore
         if message.isEmpty {
             updateSteps { steps in
                 guard let i = steps.firstIndex(where: { $0.state == "running" }) else { return }
-                if steps[i].kind == "image" && steps[i].result == nil { steps[i].state = "failed"; steps[i].result = "그림을 만들지 못했습니다" }
+                if steps[i].kind == "image" && steps[i].result == nil { steps[i].state = "failed"; steps[i].result = "The image couldn't be created" }
                 else { steps[i].state = "done" }
                 steps[i].finished = Date().timeIntervalSince1970
             }
@@ -254,7 +254,7 @@ import BookshelfCore
     }
     func reviseQuestion(_ id: String, text: String, context: AgentRequest.Context) {
         guard context.id == bookID, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        guard text.utf16.count <= 10000 else { errorMessage = "질문은 10000자 이내로 입력해 주세요."; return }
+        guard text.utf16.count <= 10000 else { errorMessage = "Keep the question to 10,000 characters or fewer."; return }
         stop(); guard let index = messages.firstIndex(where: { $0.id == id && $0.role == "user" }) else { return }
         guard replaceConversation(with: Array(messages[..<index])) else { return }
         let unsentDraft = draft
@@ -267,16 +267,16 @@ import BookshelfCore
         messages.compactMap { message -> String? in
             if message.backend == "local" {
                 let names = (message.attachments ?? []).map(\.name)
-                return names.isEmpty ? nil : "자료: " + names.joined(separator: ", ")
+                return names.isEmpty ? nil : "Files: " + names.joined(separator: ", ")
             }
             guard !message.transcriptText.isEmpty else { return nil }
-            return (message.role == "user" ? "질문 (\(message.page)쪽)" : speaker(of: message)) + "\n" + message.transcriptText
+            return (message.role == "user" ? "Question (p. \(message.page))" : speaker(of: message)) + "\n" + message.transcriptText
         }.joined(separator: "\n\n")
     }
     /// Executor and model that produced a reply, named as in the model menu, e.g. "Claude / Sonnet".
     func speaker(of message: BookChatMessage) -> String {
         let backend = ChatBackend(rawValue: message.backend)
-        guard let model = message.model, !model.isEmpty else { return (backend?.title ?? "Pi") + " / 자동" }
+        guard let model = message.model, !model.isEmpty else { return (backend?.title ?? "Pi") + " / Auto" }
         let label = backend.flatMap { models[$0] }?.first(where: { $0.id == model })?.label ?? model
         return (backend?.title ?? "Pi") + " / " + label
     }
@@ -315,7 +315,7 @@ import BookshelfCore
                     let saved = try store.conversation(bookID: target)
                     _ = try store.saveConversation(bookID: target, messages: saved.messages + [message], expectedRevision: saved.revision)
                 }
-            } catch { errorMessage = "자료를 보관하지 못했습니다. " + error.localizedDescription }
+            } catch { errorMessage = "The file couldn't be saved. " + error.localizedDescription }
         }
     }
     @discardableResult func persist() -> Bool {
@@ -323,7 +323,7 @@ import BookshelfCore
         do {
             let result = try store.saveConversation(bookID: bookID, messages: messages, expectedRevision: revision)
             revision = result.revision; hasUnsavedChanges = false; return true
-        } catch { errorMessage = "대화를 저장하지 못했습니다. " + error.localizedDescription; return false }
+        } catch { errorMessage = "The conversation couldn't be saved. " + error.localizedDescription; return false }
     }
     private func start(_ request: AgentRequest) {
         let id = UUID(); runID = id; errorMessage = nil; busy = true; operation = request.action; activityMessage = ""
@@ -373,13 +373,13 @@ import BookshelfCore
             guard backend == .codex, let attachment = event.attachment, attachment.kind == "image",
                   let index = messages.firstIndex(where: { $0.id == assistantID }),
                   ChatAssetStore.generatedImageURL(for: attachment, directory: store.directory) != nil else {
-                errorMessage = "생성된 이미지를 보관하지 못했습니다."; return
+                errorMessage = "The generated image couldn't be saved."; return
             }
             if !(messages[index].attachments ?? []).contains(where: { $0.id == attachment.id }) {
                 messages[index].attachments = (messages[index].attachments ?? []) + [attachment]
                 let count = messages[index].attachments?.filter { $0.kind == "image" }.count ?? 1
                 updateSteps { steps in
-                    if let i = steps.lastIndex(where: { $0.kind == "image" && $0.state == "running" }) { steps[i].result = "그림 \(count)장 만듦" }
+                    if let i = steps.lastIndex(where: { $0.kind == "image" && $0.state == "running" }) { steps[i].result = "Created \(counted(count, "image"))" }
                 }
                 hasUnsavedChanges = true; _ = persist()
             }
@@ -402,11 +402,11 @@ import BookshelfCore
                 }
             }
             hasUnsavedChanges = true
-        case "error", "warning": errorMessage = event.message ?? "답변을 완료하지 못했습니다."
+        case "error", "warning": errorMessage = event.message ?? "The answer was not completed."
         case "login_url":
             guard let value = event.url, let url = URL(string: value), url.scheme == "https",
                   let host = url.host, ["auth.openai.com", "auth0.openai.com", "chatgpt.com", "claude.ai", "platform.claude.com", "console.anthropic.com"].contains(host) else {
-                errorMessage = "공식 로그인 주소를 확인하지 못했습니다."; return
+                errorMessage = "The official sign-in address couldn't be verified."; return
             }
             loginURL = url
             if event.openAutomatically == true { NSWorkspace.shared.open(url) }
@@ -446,16 +446,16 @@ enum PiComposerBlock: Equatable {
     }
     var message: String {
         switch self {
-        case .nodeMissing: return "Pi를 실행하려면 Node.js 22.19 이상이 필요합니다."
-        case .bridgeMissing: return "이 앱에는 Pi 실행 모듈이 없습니다."
-        case .checkingAccount(let backend): return "\(backend.title) 연결을 확인하고 있습니다."
-        case .signingIn(let backend): return "\(backend.title) 로그인을 마치면 질문할 수 있습니다."
-        case .accountDisconnected(let backend): return "\(backend.title) 계정이 연결되지 않았습니다."
-        case .accountUnknown(let backend): return "\(backend.title) 연결 상태를 확인하지 못했습니다."
-        case .documentLoading: return "PDF를 불러오고 있습니다."
-        case .choosingRange: return "페이지 범위를 고르는 중입니다."
-        case .editingQuestion: return "수정 중인 질문을 먼저 마쳐 주세요."
-        case .tooLong: return "질문은 10000자 이내로 입력해 주세요."
+        case .nodeMissing: return "Pi needs Node.js 22.19 or later."
+        case .bridgeMissing: return "This app doesn't include the Pi module."
+        case .checkingAccount(let backend): return "Checking the \(backend.title) connection."
+        case .signingIn(let backend): return "Finish the \(backend.title) sign-in to ask questions."
+        case .accountDisconnected(let backend): return "Your \(backend.title) account is not connected."
+        case .accountUnknown(let backend): return "The \(backend.title) connection couldn't be checked."
+        case .documentLoading: return "Loading the PDF."
+        case .choosingRange: return "You're choosing a page range."
+        case .editingQuestion: return "Finish editing your question first."
+        case .tooLong: return "Keep the question to 10,000 characters or fewer."
         }
     }
 }
@@ -470,9 +470,9 @@ extension BookReadingCoverage {
 extension BookReadingScope {
     /// Composer label: the scope and the reader's page together, matching the scope menu's item names.
     func composerLabel(currentPage: Int) -> String {
-        if mode == "book" { return "이 책 전체, \(currentPage)쪽에서" }
-        if mode == "page" { return "현재 쪽(\(startPage)쪽)" }
-        return "\(startPage)~\(endPage)쪽"
+        if mode == "book" { return "Whole book, at p. \(currentPage)" }
+        if mode == "page" { return "Current page (p. \(startPage))" }
+        return "pp. \(startPage)–\(endPage)"
     }
 }
 
@@ -480,13 +480,13 @@ extension BookReadingScope {
 /// codex.ts) and coverage reports into transcript step lines. Unknown sentences stay readable as is.
 enum PiStepWording {
     static func step(for activity: String) -> ChatStep {
-        if activity.hasPrefix("책에서 관련 내용을 찾") { return ChatStep(kind: "search", title: "책 검색") }
-        if activity.hasPrefix("읽은 범위를 확인") { return ChatStep(kind: "coverage", title: "읽은 범위 확인") }
-        if activity.hasPrefix("책의 목차를 확인") { return ChatStep(kind: "outline", title: "목차 확인") }
-        if activity.hasPrefix("이미지를 만들") { return ChatStep(kind: "image", title: "그림 만들기") }
-        if let range = activity.range(of: "쪽을 읽고 있습니다") {
-            let pages = String(activity[..<range.lowerBound])
-            if !pages.isEmpty, pages.allSatisfy({ $0.isNumber || $0 == "~" }) { return ChatStep(kind: "read", title: "책 읽기", detail: pages + "쪽") }
+        if activity.hasPrefix("Searching the book") { return ChatStep(kind: "search", title: "Search book") }
+        if activity.hasPrefix("Checking which pages were read") { return ChatStep(kind: "coverage", title: "Check pages read") }
+        if activity.hasPrefix("Checking the table of contents") { return ChatStep(kind: "outline", title: "Check contents") }
+        if activity.hasPrefix("Creating an image") { return ChatStep(kind: "image", title: "Create image") }
+        for (prefix, unit) in [("Reading pages ", "pp. "), ("Reading page ", "p. ")] where activity.hasPrefix(prefix) {
+            let pages = activity.dropFirst(prefix.count).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            if !pages.isEmpty, pages.allSatisfy({ $0.isNumber || $0 == "–" }) { return ChatStep(kind: "read", title: "Read book", detail: unit + pages) }
         }
         return ChatStep(kind: "other", title: activity.trimmingCharacters(in: CharacterSet(charactersIn: ". ")))
     }
@@ -501,16 +501,16 @@ enum PiStepWording {
         let read = count(\.readPages), seen = count(\.sourcePages), empty = count(\.emptyPages)
         switch step.kind {
         case "read":
-            let blank = empty > 0 ? ", 글자 없는 쪽 \(empty)" : ""
-            return (read > 0 ? "\(read)쪽 읽음" : seen > 0 ? "\(seen)쪽 일부 읽음" : "읽은 쪽 없음") + blank
-        case "search": return seen > 0 ? "관련 쪽 \(seen)곳 찾음" : "새로 찾은 쪽 없음"
-        case "coverage": return "본문 \(after.readPages.count)/\(after.scope.pageCount)쪽 확인"
+            let blank = empty > 0 ? ", \(counted(empty, "page")) without text" : ""
+            return (read > 0 ? "Read \(counted(read, "page"))" : seen > 0 ? "Read part of \(counted(seen, "page"))" : "No pages read") + blank
+        case "search": return seen > 0 ? "Found \(counted(seen, "relevant page"))" : "No new pages found"
+        case "coverage": return "Read \(after.readPages.count) of \(counted(after.scope.pageCount, "page"))"
         default: return ""
         }
     }
-    /// Pages named in a read step's detail, "27~29쪽" or "5쪽".
+    /// Pages named in a read step's detail, "pp. 27–29" or "p. 5".
     private static func pages(in detail: String?) -> ClosedRange<Int>? {
-        guard let bounds = detail?.replacingOccurrences(of: "쪽", with: "").split(separator: "~").map({ Int($0) }),
+        guard let bounds = detail?.drop(while: { !$0.isNumber }).split(separator: "–").map({ Int($0) }),
               let first = bounds.first ?? nil, let last = bounds.last ?? nil, bounds.count <= 2, first <= last else { return nil }
         return first...last
     }

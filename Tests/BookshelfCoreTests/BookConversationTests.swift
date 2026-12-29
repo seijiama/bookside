@@ -28,7 +28,7 @@ final class BookConversationTests: XCTestCase {
         let decoded = try JSONDecoder().decode([BookChatMessage].self, from: Data(legacy.utf8))
         XCTAssertNil(decoded[0].steps); XCTAssertNil(decoded[0].finished); XCTAssertEqual(decoded[0].text, "답")
         var message = decoded[0]
-        var step = ChatStep(kind: "read", title: "책 읽기", detail: "3~4쪽", started: 2); step.result = "2쪽 읽음"; step.state = "done"; step.finished = 5
+        var step = ChatStep(kind: "read", title: "Read book", detail: "pp. 3–4", started: 2); step.result = "Read 2 pages"; step.state = "done"; step.finished = 5
         message.steps = [step]; message.finished = 6
         let again = try JSONDecoder().decode([BookChatMessage].self, from: JSONEncoder().encode([message]))
         XCTAssertEqual(again, [message])

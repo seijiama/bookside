@@ -51,13 +51,13 @@ public final class OCRService: @unchecked Sendable {
     }
     private func prepareReplacement(source: URL, output: URL, ocrExecutable: URL, log: FileHandle) throws {
         guard let script = CoreResources.url(forResource: "prepare-ocr-replacement", withExtension: "py") else {
-            throw ShelfError.message("OCR 개선 도구가 앱에 없습니다. 앱을 다시 설치해 주세요.")
+            throw ShelfError.message("The OCR improvement tool is missing from the app. Reinstall the app.")
         }
         let handle = try FileHandle(forReadingFrom: ocrExecutable); defer { try? handle.close() }
         let header = String(decoding: try handle.read(upToCount: 4096) ?? Data(), as: UTF8.self).components(separatedBy: "\n")[0]
         let interpreter = ProductEnvironment.value("OCR_PYTHON") ?? (header.hasPrefix("#!/") ? String(header.dropFirst(2)) : "")
         guard FileManager.default.isExecutableFile(atPath: interpreter) else {
-            throw ShelfError.message("OCRmyPDF의 Python 실행 환경을 확인할 수 없습니다. BOOKSIDE_OCR_PYTHON을 지정해 주세요.")
+            throw ShelfError.message("The Python environment for OCRmyPDF couldn't be found. Set BOOKSIDE_OCR_PYTHON.")
         }
         let helper = Process(), pipe = Pipe()
         helper.executableURL = URL(fileURLWithPath: interpreter)
@@ -71,7 +71,7 @@ public final class OCRService: @unchecked Sendable {
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); try log.write(contentsOf: data)
         helper.waitUntilExit(); try checkCancellation()
         guard helper.terminationStatus == 0 else {
-            throw ShelfError.message("기존 OCR 레이어를 안전하게 준비하지 못했습니다.\n" + String(decoding: data.suffix(1500), as: UTF8.self))
+            throw ShelfError.message("The existing OCR layer couldn't be prepared safely.\n" + String(decoding: data.suffix(1500), as: UTF8.self))
         }
     }
     public static func accept(_ result: OCRResult, store: LibraryStore) throws {
@@ -79,18 +79,18 @@ public final class OCRService: @unchecked Sendable {
         guard book.activePath == result.sourcePath,
               try OCRQualityCheck.digest(book.url) == result.sourceSHA256,
               try OCRQualityCheck.digest(URL(fileURLWithPath: result.path)) == result.outputSHA256 else {
-            throw ShelfError.message("검토 중 PDF가 변경되었습니다. 기존 책을 유지했으니 다시 인식해 주세요.")
+            throw ShelfError.message("The PDF was changed during the review. The existing book was kept, so run recognition again.")
         }
         try store.attachOCR(bookID: book.id, url: URL(fileURLWithPath: result.path), pageCount: result.inspection.pageCount, textPages: result.inspection.textPages, expectedSourcePath: result.sourcePath)
     }
     public func run(book: Book, output: URL, language: String, store: LibraryStore, mode: OCRMode = .missingText, attachResult: Bool = true, progress: @escaping @Sendable (String) -> Void) throws -> OCRResult {
         try checkCancellation()
-        guard ["kor", "eng", "jpn", "chi_sim", "chi_tra", "und"].contains(language) else { throw ShelfError.message("지원하는 OCR 언어를 선택해 주세요.") }
-        guard let binary = Self.executable() else { throw ShelfError.message("OCRmyPDF와 AppleOCR가 필요합니다. 설정의 OCR 설치 안내를 확인해 주세요.") }
-        guard FileAccess.isResident(book.url) else { throw ShelfError.message("PDF를 iCloud에서 다운로드한 뒤 실행해 주세요.") }
-        guard output.pathExtension.lowercased() == "pdf", !FileManager.default.fileExists(atPath: output.path), FileAccess.canonicalPath(output) != FileAccess.canonicalPath(book.url) else { throw ShelfError.message("원본이나 기존 파일을 덮어쓸 수 없습니다. 새 PDF 파일 이름을 선택해 주세요.") }
+        guard ["kor", "eng", "jpn", "chi_sim", "chi_tra", "und"].contains(language) else { throw ShelfError.message("Choose a supported OCR language.") }
+        guard let binary = Self.executable() else { throw ShelfError.message("OCRmyPDF and AppleOCR are required. See the OCR installation guide in Settings.") }
+        guard FileAccess.isResident(book.url) else { throw ShelfError.message("Download the PDF from iCloud first, then try again.") }
+        guard output.pathExtension.lowercased() == "pdf", !FileManager.default.fileExists(atPath: output.path), FileAccess.canonicalPath(output) != FileAccess.canonicalPath(book.url) else { throw ShelfError.message("The original or an existing file can't be overwritten. Choose a new PDF file name.") }
         lock.lock()
-        if process != nil { lock.unlock(); throw ShelfError.message("다른 OCR 작업이 실행 중입니다.") }
+        if process != nil { lock.unlock(); throw ShelfError.message("Another OCR job is running.") }
         let child = Process(); process = child
         lock.unlock()
         defer { lock.lock(); process = nil; lock.unlock() }
@@ -112,7 +112,7 @@ public final class OCRService: @unchecked Sendable {
             lock.lock(); process = nil; lock.unlock()
         }
         if mode == .replaceText {
-            progress("기존 OCR 레이어를 사본에서 정리하고 있습니다.")
+            progress("Cleaning up the existing OCR layer in the copy.")
             try prepareReplacement(source: book.url, output: prepared, ocrExecutable: binary, log: log)
         }
         child.executableURL = binary
@@ -127,7 +127,7 @@ public final class OCRService: @unchecked Sendable {
         process = child
         do { try child.run() } catch { lock.unlock(); throw error }
         lock.unlock()
-        progress("Mac에서 텍스트를 인식하고 있습니다.")
+        progress("Recognizing text on this Mac.")
         // Drain both output streams while the worker is running so a full pipe cannot deadlock it.
         var tail = ""
         while true {
@@ -141,13 +141,13 @@ public final class OCRService: @unchecked Sendable {
         child.waitUntilExit()
         lock.lock(); let wasCancelled = cancelled; lock.unlock()
         if wasCancelled { throw ShelfError.cancelled }
-        guard child.terminationStatus == 0 else { throw ShelfError.message("텍스트 인식에 실패했습니다.\n" + String(tail.suffix(1500)) + "\n로그: " + logURL.path) }
-        progress("페이지와 텍스트를 확인하고 있습니다.")
+        guard child.terminationStatus == 0 else { throw ShelfError.message("Text recognition failed.\n" + String(tail.suffix(1500)) + "\nLog: " + logURL.path) }
+        progress("Checking pages and text.")
         let inspection = try PDFService.validateOCR(source: book.url, output: temp)
-        progress("공백, 읽는 순서와 페이지 화면을 확인하고 있습니다.")
+        progress("Checking spacing, reading order and page images.")
         let quality = try OCRQualityCheck.compare(source: book.url, output: temp, checkCancellation: checkCancellation)
         try checkCancellation()
-        guard try OCRQualityCheck.digest(book.url) == sourceDigest else { throw ShelfError.message("작업 중 원본 PDF가 변경되어 결과를 연결하지 않았습니다.") }
+        guard try OCRQualityCheck.digest(book.url) == sourceDigest else { throw ShelfError.message("The original PDF was changed during the job, so the result was not connected.") }
         let reportURL = logDirectory.appendingPathComponent("ocr-\(token)-result.json")
         // Withhold the candidate before it becomes visible to a concurrent folder rescan.
         try store.holdOCRCandidate(bookID: book.id, url: output, report: reportURL)
@@ -158,7 +158,7 @@ public final class OCRService: @unchecked Sendable {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(result).write(to: reportURL, options: .atomic)
         if attachResult {
-            guard !quality.needsReview else { throw ShelfError.message("검토할 페이지가 있어 자동으로 연결하지 않았습니다. 결과: \(output.path)\n검사 기록: \(reportURL.path)") }
+            guard !quality.needsReview else { throw ShelfError.message("Some pages need a review, so the result was not connected automatically. Result: \(output.path)\nCheck report: \(reportURL.path)") }
             try Self.accept(result, store: store)
         }
         return result

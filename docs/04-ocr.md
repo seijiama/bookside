@@ -25,8 +25,8 @@ review-needed error. Poppler is required by the integration test sequence.
 
 ## Create and review a copy
 
-1. Open a downloaded PDF and choose **텍스트 인식…** for missing text, or
-   **기존 OCR 개선…** to replace its existing invisible text layer.
+1. Open a downloaded PDF and choose **Recognize Text…** for missing text, or
+   **Improve Existing OCR…** to replace its existing invisible text layer.
 2. Choose a new output PDF. Existing paths and the original are refused.
 3. Wait for the local process and quality report. You can cancel from the app.
 4. Compare the original and result in the review screen. Check extracted text,
@@ -37,12 +37,12 @@ review-needed error. Poppler is required by the integration test sequence.
 ![OCR review with an authored sample document](../Resources/Design/evidence/ocr-review-dark.png)
 
 The app always opens review before attaching output. Unaccepted candidates stay
-excluded from rescans and can be reopened with **생성한 OCR 사본 검토…**.
+excluded from rescans and can be reopened with **Review New OCR Copy…**.
 A known [temporary-path alias issue](https://github.com/NomaDamas/bookside/issues/2)
 can bypass candidate withholding under `/var` / `/private/var`; use a regular
 library path while that issue is open.
 
-**원본 PDF 사용** returns to the source without deleting OCR copies or notes;
+**Use Original PDF** returns to the source without deleting OCR copies or notes;
 that selection survives a rescan. Accepted versions continue to belong to one book.
 
 ## CLI review workflow

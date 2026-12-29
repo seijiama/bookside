@@ -19,8 +19,8 @@ struct ChatResponseView: View, Equatable {
                 switch block.kind {
                 case "mermaid", "svg", "html":
                     if block.complete { ChatArtifactView(kind: block.kind, source: block.source) }
-                    else if streaming { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("시각 자료를 구성하고 있습니다.").font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary) }.padding(14) }
-                    else { code(block.source, title: "시각 자료의 닫는 코드 표시를 확인해 주세요.") }
+                    else if streaming { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Building the visual.").font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary) }.padding(14) }
+                    else { code(block.source, title: "The visual's closing code fence is missing.") }
                 case "code": code(block.source, title: block.label)
                 case "image", "audio", "video": RemoteChatMedia(source: block.source, title: block.label, kind: block.kind)
                 default: ChatMarkdownText(text: block.source, sourcePages: sourcePages).textSelection(.enabled)
@@ -48,10 +48,10 @@ struct ChatAttachmentView: View {
                 Text(attachment.name).font(.system(size: ReaderTokens.captionFont, weight: .medium)).lineLimit(2)
                 if ["mermaid", "html", "svg"].contains(attachment.kind) {
                     if let source = try? String(contentsOf: url, encoding: .utf8) { ChatArtifactView(kind: attachment.kind, source: source) }
-                    else { Text("UTF-8 자료로 열 수 없습니다.").font(.caption).foregroundStyle(.secondary) }
+                    else { Text("The file can't be opened as UTF-8 text.").font(.caption).foregroundStyle(.secondary) }
                 } else { ChatMediaPlayer(url: url, kind: attachment.kind) }
             }
-        } else { Label("자료 파일을 찾을 수 없습니다.", systemImage: "doc.questionmark").font(.caption).foregroundStyle(.secondary) }
+        } else { Label("The file can't be found.", systemImage: "doc.questionmark").font(.caption).foregroundStyle(.secondary) }
     }
 }
 
@@ -66,14 +66,14 @@ private struct RemoteChatMedia: View {
                 if loaded { ChatMediaPlayer(url: url, kind: kind) }
                 else {
                     Button { loaded = true } label: {
-                        Label(title.isEmpty ? (kind == "audio" ? "음성 불러오기" : "시각 자료 불러오기") : title,
+                        Label(title.isEmpty ? (kind == "audio" ? "Load Audio" : "Load Visual") : title,
                               systemImage: kind == "audio" ? "waveform" : "photo")
                     }.buttonStyle(.bordered)
                     Text(url.host ?? "").font(.system(size: ReaderTokens.footnoteFont)).foregroundStyle(.secondary)
                 }
             } else {
-                Label(title.isEmpty ? "로컬 자료" : title, systemImage: "doc").font(.system(size: ReaderTokens.captionFont))
-                Text("자료 열기 버튼으로 파일을 선택하면 이 대화에서 볼 수 있습니다.").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
+                Label(title.isEmpty ? "Local file" : title, systemImage: "doc").font(.system(size: ReaderTokens.captionFont))
+                Text("Choose the file with the Open File button to see it in this conversation.").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -86,23 +86,23 @@ private struct ChatMediaPlayer: View {
     var body: some View {
         if kind == "image" {
             Button { imageExpanded = true } label: { mediaImage.scaledToFit().frame(maxHeight: 300) }.buttonStyle(.plain)
-                .accessibilityLabel("이미지 크게 보기")
+                .accessibilityLabel("Enlarge image")
                 .sheet(isPresented: $imageExpanded) {
                     VStack { HStack {
-                        Text("이미지").font(.headline); Spacer()
+                        Text("Image").font(.headline); Spacer()
                         if url.isFileURL {
-                            Button("복사") { if let image = NSImage(contentsOf: url) { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([image]) } }
-                                .accessibilityLabel("이미지 복사")
-                            Button("저장…", action: saveImage).accessibilityLabel("이미지 저장")
+                            Button("Copy") { if let image = NSImage(contentsOf: url) { NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([image]) } }
+                                .accessibilityLabel("Copy image")
+                            Button("Save…", action: saveImage).accessibilityLabel("Save image")
                         }
-                        Button("닫기") { imageExpanded = false }.keyboardShortcut(.cancelAction)
+                        Button("Close") { imageExpanded = false }.keyboardShortcut(.cancelAction)
                     }; mediaImage.scaledToFit() }
                         .padding(20).frame(minWidth: 660, idealWidth: 900, minHeight: 500, idealHeight: 700)
                 }
         } else { NativeMediaPlayback(url: url, video: kind == "video") }
     }
     private func saveImage() {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = "생성 이미지." + url.pathExtension
+        let panel = NSSavePanel(); panel.nameFieldStringValue = "Generated image." + url.pathExtension
         let completion: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let destination = panel.url else { return }
             do { try Data(contentsOf: url).write(to: destination, options: .atomic) }
@@ -116,7 +116,7 @@ private struct ChatMediaPlayer: View {
         else {
             AsyncImage(url: url) { phase in
                 if let image = phase.image { image.resizable() }
-                else if phase.error != nil { Label("이미지를 불러오지 못했습니다.", systemImage: "photo.badge.exclamationmark").font(.caption) }
+                else if phase.error != nil { Label("The image couldn't be loaded.", systemImage: "photo.badge.exclamationmark").font(.caption) }
                 else { ProgressView().frame(height: 100) }
             }
         }
@@ -145,13 +145,13 @@ private struct NativeMediaPlayback: View {
                     }
                     playing.toggle()
                 } label: { Image(systemName: playing ? "pause.fill" : "play.fill").frame(width: 30, height: 30) }
-                    .buttonStyle(.borderless).accessibilityLabel(playing ? "음성 일시정지" : "음성 재생").disabled(player == nil || error != nil)
+                    .buttonStyle(.borderless).accessibilityLabel(playing ? "Pause audio" : "Play audio").disabled(player == nil || error != nil)
                 VStack(spacing: 4) {
                     Slider(value: Binding(get: { position }, set: { value in position = value; player?.seek(to: CMTime(seconds: value, preferredTimescale: 600)) }), in: 0...max(duration, 1))
-                        .disabled(duration <= 0).accessibilityLabel("재생 위치")
+                        .disabled(duration <= 0).accessibilityLabel("Playback position")
                     HStack { Text(clock(position)); Spacer(); Text(clock(duration)) }.font(.system(size: ReaderTokens.footnoteFont)).monospacedDigit().foregroundStyle(.secondary)
                 }
-                Picker("재생 속도", selection: $rate) { ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { Text("\(Double($0).formatted())x").tag($0) } }
+                Picker("Playback speed", selection: $rate) { ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { Text("\(Double($0).formatted())x").tag($0) } }
                     .labelsHidden().frame(width: 68).controlSize(.small)
                     .onChange(of: rate) { _, value in if playing { player?.rate = value } }
             }
@@ -163,14 +163,14 @@ private struct NativeMediaPlayback: View {
                     let value = try await asset.load(.duration).seconds
                     guard !Task.isCancelled else { return }
                     duration = value.isFinite ? max(0, value) : 0
-                } catch { self.error = "이 미디어를 불러오지 못했습니다." }
+                } catch { self.error = "This media couldn't be loaded." }
             }
             .onReceive(ticker) { _ in
                 guard let player else { return }
                 let value = player.currentTime().seconds
                 if value.isFinite { position = max(0, value) }
                 playing = player.rate > 0
-                if player.currentItem?.status == .failed { error = "이 미디어 형식을 재생할 수 없습니다." }
+                if player.currentItem?.status == .failed { error = "This media format can't be played." }
             }
             .onDisappear { player?.pause(); playing = false }
     }

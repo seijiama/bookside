@@ -5,19 +5,19 @@ public enum LibraryImporter {
     @discardableResult public static func add(_ location: URL, to store: LibraryStore) throws -> [Book] {
         let location = location.standardizedFileURL.resolvingSymlinksInPath()
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: location.path, isDirectory: &isDirectory) else { throw ShelfError.message("파일이나 폴더가 존재하지 않습니다.") }
+        guard FileManager.default.fileExists(atPath: location.path, isDirectory: &isDirectory) else { throw ShelfError.message("The file or folder does not exist.") }
         let root = isDirectory.boolValue ? location : location.deletingLastPathComponent()
         var files: [URL] = []
         if isDirectory.boolValue {
             let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
-            guard let enumeration = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { throw ShelfError.message("폴더를 읽지 못했습니다.") }
+            guard let enumeration = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { throw ShelfError.message("The folder couldn't be read.") }
             for case let file as URL in enumeration {
                 let values = try file.resourceValues(forKeys: Set(keys))
                 if values.isSymbolicLink == true || (values.isDirectory == true && excludedFolders.contains(file.lastPathComponent)) { enumeration.skipDescendants(); continue }
                 if values.isRegularFile == true && file.pathExtension.lowercased() == "pdf" { files.append(file) }
             }
         } else {
-            guard location.pathExtension.lowercased() == "pdf" else { throw ShelfError.message("PDF 파일을 선택해 주세요.") }
+            guard location.pathExtension.lowercased() == "pdf" else { throw ShelfError.message("Choose a PDF file.") }
             files = [location]
             // Explicitly adding one member of a same-stem pair still imports the pair as one book.
             let base = location.deletingPathExtension()

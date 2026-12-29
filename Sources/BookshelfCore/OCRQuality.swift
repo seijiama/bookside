@@ -4,7 +4,7 @@ import CryptoKit
 
 public enum OCRMode: String, Codable, Sendable {
     case missingText, replaceText
-    public var title: String { self == .replaceText ? "기존 OCR 개선" : "텍스트 인식" }
+    public var title: String { self == .replaceText ? "Improve Existing OCR" : "Recognize Text" }
     public var argument: String { self == .replaceText ? "--redo-ocr" : "--skip-text" }
 }
 
@@ -57,18 +57,18 @@ public enum OCRQualityCheck {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
     private static func renderedPixels(_ page: PDFPage) throws -> Data {
-        guard let ref = page.pageRef else { throw ShelfError.message("검증할 PDF 페이지를 열지 못했습니다.") }
+        guard let ref = page.pageRef else { throw ShelfError.message("The PDF page to check couldn't be opened.") }
         let box = page.bounds(for: .mediaBox)
         let width = 720, height = max(1, Int(720 * box.height / max(1, box.width)))
         guard height <= 20_000, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
             bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            throw ShelfError.message("페이지 화면을 비교할 수 없습니다.")
+            throw ShelfError.message("The page images can't be compared.")
         }
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
         context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(rect)
         context.concatenate(ref.getDrawingTransform(.mediaBox, rect: rect, rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(ref)
-        guard let bytes = context.data else { throw ShelfError.message("페이지 화면 비교에 실패했습니다.") }
+        guard let bytes = context.data else { throw ShelfError.message("The page image comparison failed.") }
         return Data(bytes: bytes, count: height * width * 4)
     }
     static func comparePixels(_ before: Data, _ after: Data, page: Int) -> OCRRenderingCheck {
@@ -135,7 +135,7 @@ public enum OCRQualityCheck {
         let sample = textPages.isEmpty ? [1] : [textPages[0], textPages[textPages.count / 2], textPages[textPages.count - 1]]
         for number in Set(sample).sorted() {
             try checkCancellation()
-            guard let a = before.page(at: number - 1), let b = after.page(at: number - 1) else { throw ShelfError.message("화면 비교 페이지를 열지 못했습니다.") }
+            guard let a = before.page(at: number - 1), let b = after.page(at: number - 1) else { throw ShelfError.message("The page for the image comparison couldn't be opened.") }
             let check = try comparePixels(renderedPixels(a), renderedPixels(b), page: number)
             report.renderingChecks?.append(check)
             if check.passed { report.renderedPages.append(number) }

@@ -80,7 +80,7 @@ assert call("read", book_id, "1")["text"] == before
 candidate_bytes = output.read_bytes()
 output.write_bytes(candidate_bytes + b"\n%changed after review\n")
 refusal = command([str(binary), "ocr-accept", result["reportPath"]])
-assert refusal.returncode != 0 and "변경" in refusal.stderr
+assert refusal.returncode != 0 and "changed" in refusal.stderr
 assert call("read", book_id, "1")["text"] == before
 output.write_bytes(candidate_bytes)
 accepted = call("ocr-accept", result["reportPath"])

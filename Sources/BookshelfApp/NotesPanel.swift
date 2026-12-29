@@ -4,12 +4,12 @@ import BookshelfCore
 struct NotesPanel: View {
     @ObservedObject var model: AppModel
     let book: Book
-    private var choices: [(String, String)] { [("페이지", "pages"), ("메모", "notes"), ("발췌", "quotes"), ("검색", "search")] }
+    private var choices: [(String, String)] { [("Pages", "pages"), ("Notes", "notes"), ("Quotes", "quotes"), ("Search", "search")] }
 
     var body: some View {
         VStack(spacing: 0) {
             ReaderPicker(choices: choices,
-                         selection: $model.panelTab, label: "책 도구")
+                         selection: $model.panelTab, label: "Book tools")
                 .frame(height: 28)
                 .padding(.horizontal, 16).frame(height: ReaderStyle.toolbarHeight + 8)
             Group {
@@ -27,22 +27,22 @@ struct NotesPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label("이 책의 노트", systemImage: "square.and.pencil")
+                    Label("Notes on This Book", systemImage: "square.and.pencil")
                         .font(.system(size: ReaderTokens.bodyFont, weight: .semibold))
                     NoteCountBadge(count: model.noteCount(book))
                     Spacer(minLength: 8)
                     HStack(spacing: 4) {
                         Image(systemName: model.hasUnsavedChanges ? "circle.dotted" : "checkmark")
                         Text(model.saveStatus)
-                    }.font(.system(size: ReaderTokens.detailFont)).foregroundStyle(model.saveStatus == "저장하지 못함" ? .orange : .secondary)
+                    }.font(.system(size: ReaderTokens.detailFont)).foregroundStyle(model.saveStatus == "Not saved" ? .orange : .secondary)
                 }
             }.padding(18)
             ReaderHairline().padding(.horizontal, 18)
             ZStack(alignment: .topLeading) {
                 if model.notebookText.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("내 말로 적어보세요.").font(.system(size: ReaderTokens.bodyFont))
-                        Text("이해한 내용과 아직 남은 질문을\n여기에 기록할 수 있습니다.")
+                        Text("Write it in your own words.").font(.system(size: ReaderTokens.bodyFont))
+                        Text("Keep what you understood and\nany open questions here.")
                             .font(.system(size: ReaderTokens.captionFont)).lineSpacing(6)
                     }.foregroundStyle(.secondary).padding(.horizontal, 22).padding(.top, 20)
                         .allowsHitTesting(false)
@@ -50,22 +50,22 @@ struct NotesPanel: View {
                 TextEditor(text: Binding(get: { model.notebookText }, set: { model.editNotebook($0) }))
                     .font(.system(size: ReaderTokens.bodyFont)).lineSpacing(8)
                     .scrollContentBackground(.hidden).padding(.horizontal, 14).padding(.vertical, 14)
-                    .accessibilityLabel("책 메모").accessibilityIdentifier("book-note-editor")
+                    .accessibilityLabel("Book notes").accessibilityIdentifier("book-note-editor")
             }.frame(maxHeight: .infinity)
-            if model.saveStatus == "저장하지 못함" {
+            if model.saveStatus == "Not saved" {
                 VStack(alignment: .leading, spacing: 8) {
-                    Button("다시 저장") { model.flushPendingSave() }
-                    Button("내 내용 복사 후 다시 불러오기") { model.loadNotebookAgain() }
+                    Button("Save Again") { model.flushPendingSave() }
+                    Button("Copy My Text and Reload") { model.loadNotebookAgain() }
                 }.controlSize(.small).padding(14)
             }
             if !model.bookmarks.isEmpty {
                 ReaderHairline().padding(.horizontal, 18)
                 HStack(spacing: 8) {
-                    Image(systemName: "bookmark").foregroundStyle(.secondary).accessibilityLabel("책갈피")
+                    Image(systemName: "bookmark").foregroundStyle(.secondary).accessibilityLabel("Bookmarks")
                     ScrollView(.horizontal) {
                         HStack(spacing: 6) {
                             ForEach(model.bookmarks, id: \.self) { n in
-                                Button("\(n)쪽") { model.goToPage(n) }.buttonStyle(.bordered).controlSize(.small)
+                                Button("p. \(n)") { model.goToPage(n) }.buttonStyle(.bordered).controlSize(.small)
                             }
                         }
                     }.scrollIndicators(.hidden)
@@ -80,9 +80,9 @@ struct NotesPanel: View {
     private var quotes: some View {
         ScrollView {
             if model.highlights.isEmpty {
-                panelPlaceholder(symbol: "text.quote", title: "다시 읽고 싶은 문장",
-                                 message: "원문에서 문장을 선택하면 발췌와 생각을 함께 남길 수 있습니다.")
-                Text("⌘ ⇧ H  선택 문장 담기").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
+                panelPlaceholder(symbol: "text.quote", title: "Passages worth rereading",
+                                 message: "Select text in the PDF to save a quote with your own comment.")
+                Text("\(model.shortcuts[.highlight].label)  Save selection").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24)
             }
             LazyVStack(spacing: 12) {
@@ -94,32 +94,32 @@ struct NotesPanel: View {
     private var search: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
-                ReaderSearchField(prompt: "이 책의 본문에서 찾기", label: "본문 검색어", text: $model.searchQuery, submit: { model.searchBook() },
+                ReaderSearchField(prompt: "Search in this book", label: "Book search text", text: $model.searchQuery, submit: { model.searchBook() },
                                   focusRequest: $model.searchFieldFocusPending)
-                ReaderIconButton(symbol: "arrow.turn.down.left", label: "본문 검색") { model.searchBook() }
+                ReaderIconButton(symbol: "arrow.turn.down.left", label: "Search book") { model.searchBook() }
                     .disabled(model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             VStack(alignment: .leading, spacing: 7) {
-                Toggle("띄어쓰기 무시", isOn: $model.ignoreSearchWhitespace)
+                Toggle("Ignore spacing", isOn: $model.ignoreSearchWhitespace)
                     .toggleStyle(.checkbox).font(.system(size: ReaderTokens.captionFont))
-                    .help("OCR의 글자 사이 공백과 줄바꿈을 무시하고 찾습니다. 원문은 바뀌지 않습니다.")
+                    .help("Ignores the extra spaces and line breaks that OCR can leave between letters. The book's text is not changed.")
                     .onChange(of: model.ignoreSearchWhitespace) { _, _ in
                         if !model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model.searchBook() }
                     }
-                Text(model.ignoreSearchWhitespace ? "‘설 득’도 ‘설득’으로 찾습니다." : "입력한 띄어쓰기가 같은 문장을 찾습니다.")
+                Text(model.ignoreSearchWhitespace ? "“read ing” is also found as “reading”." : "Finds text with exactly the spacing you type.")
                     .font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
             }.padding(.horizontal, 4)
             ReaderHairline()
             if model.isSearching {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("본문을 찾고 있습니다.") }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Searching the book.") }
                     .font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary)
             } else if !model.searchQuery.isEmpty {
-                Text("\(model.searchResults.count)개 페이지").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
+                Text(counted(model.searchResults.count, "page")).font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary)
             }
             ScrollView {
                 if model.searchQuery.isEmpty {
-                    panelPlaceholder(symbol: "doc.text.magnifyingglass", title: "책 안에서 찾기",
-                                     message: "기억나는 단어나 문장을 입력하세요. 결과를 선택하면 해당 페이지로 이동합니다.")
+                    panelPlaceholder(symbol: "doc.text.magnifyingglass", title: "Search inside the book",
+                                     message: "Enter a word or phrase you remember. Choose a result to go to its page.")
                 }
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(model.searchResults) { hit in
@@ -158,19 +158,19 @@ struct HighlightCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Button { model.goToPage(highlight.page) } label: { PageChip(page: highlight.page) }
-                    .buttonStyle(.plain).help("PDF \(highlight.page)쪽으로 이동")
+                    .buttonStyle(.plain).help("Go to PDF p. \(highlight.page)")
                 Spacer()
-                ReaderIconButton(symbol: "trash", label: "발췌 메모 삭제") { confirmingDelete = true }
+                ReaderIconButton(symbol: "trash", label: "Delete Quote") { confirmingDelete = true }
             }
             Text(highlight.quote).font(.system(size: ReaderTokens.controlFont)).lineSpacing(6).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ReaderHairline()
-            TextField("이 문장에 대한 내 생각", text: Binding(get: { model.highlights.first(where: { $0.id == highlight.id })?.comment ?? highlight.comment }, set: { model.updateHighlight(highlight, comment: $0) }), axis: .vertical)
-                .font(.system(size: ReaderTokens.controlFont)).textFieldStyle(.plain).lineLimit(2...8).accessibilityLabel("발췌에 대한 내 생각")
+            TextField("Your thoughts on this passage", text: Binding(get: { model.highlights.first(where: { $0.id == highlight.id })?.comment ?? highlight.comment }, set: { model.updateHighlight(highlight, comment: $0) }), axis: .vertical)
+                .font(.system(size: ReaderTokens.controlFont)).textFieldStyle(.plain).lineLimit(2...8).accessibilityLabel("Your comment on the quote")
         }.padding(16).background(ReaderStyle.panel, in: RoundedRectangle(cornerRadius: ReaderTokens.radiusPanel, style: .continuous))
             .modifier(ReaderSurfaceBorder(radius: ReaderTokens.radiusPanel))
-            .confirmationDialog("이 발췌 메모를 삭제할까요?", isPresented: $confirmingDelete) {
-                Button("삭제", role: .destructive) { model.deleteHighlight(highlight) }
+            .confirmationDialog("Delete this quote and its comment?", isPresented: $confirmingDelete) {
+                Button("Delete", role: .destructive) { model.deleteHighlight(highlight) }
             }
     }
 }
@@ -180,9 +180,9 @@ struct HighlightCard: View {
 struct PageChip: View {
     let page: Int
     var body: some View {
-        Text("\(page)쪽").font(.system(size: ReaderTokens.detailFont, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
+        Text("p. \(page)").font(.system(size: ReaderTokens.detailFont, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
             .padding(.horizontal, 7).frame(height: 20)
             .background(ReaderStyle.muted, in: Capsule())
-            .accessibilityLabel("PDF \(page)쪽")
+            .accessibilityLabel("PDF p. \(page)")
     }
 }

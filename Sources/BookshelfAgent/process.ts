@@ -75,7 +75,7 @@ export function jsonLines(
 	child.stdout.on("data", (chunk: Buffer) => {
 		buffer += decoder.write(chunk);
 		if (buffer.length > maxLineBytes) {
-			fail(new Error("실행기 응답이 너무 큽니다."));
+			fail(new Error("The runner's response is too large."));
 			stopChild(child);
 			return;
 		}
@@ -89,7 +89,7 @@ export function jsonLines(
 				consume(JSON.parse(line));
 			} catch (error) {
 				fail(
-					error instanceof Error ? error : new Error("응답을 읽지 못했습니다."),
+					error instanceof Error ? error : new Error("The response couldn't be read."),
 				);
 			}
 		}
@@ -105,7 +105,7 @@ export async function collect(
 ): Promise<string> {
 	return new Promise((resolve, reject) => {
 		if (signal.aborted) {
-			reject(new Error("취소했습니다."));
+			reject(new Error("Canceled."));
 			return;
 		}
 		const child = startChild(command, args, cwd);
@@ -113,11 +113,11 @@ export async function collect(
 			errors = "";
 		const cancel = () => {
 			stopChild(child);
-			reject(new Error("취소했습니다."));
+			reject(new Error("Canceled."));
 		};
 		const timer = setTimeout(() => {
 			stopChild(child);
-			reject(new Error("연결 확인 시간이 초과됐습니다."));
+			reject(new Error("The connection check timed out."));
 		}, timeoutMs);
 		signal.addEventListener("abort", cancel, { once: true });
 		child.stdout.on("data", (chunk) => {
@@ -134,7 +134,7 @@ export async function collect(
 			if (code === 0) resolve(output);
 			else
 				reject(
-					new Error(redact(errors) || "공식 실행기를 확인하지 못했습니다."),
+					new Error(redact(errors) || "The official runner couldn't be verified."),
 				);
 		});
 		child.stdin.end();

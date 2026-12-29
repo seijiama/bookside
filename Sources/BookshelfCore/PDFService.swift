@@ -9,9 +9,9 @@ public struct PDFInspection: Codable, Sendable {
 
 public enum PDFService {
     public static func document(at url: URL) throws -> PDFDocument {
-        guard FileAccess.isResident(url) else { throw ShelfError.message("iCloud에서 먼저 다운로드해야 하는 PDF입니다.") }
-        guard let document = PDFDocument(url: url) else { throw ShelfError.message("PDF 파일을 열지 못했습니다.") }
-        guard !document.isLocked else { throw ShelfError.message("암호로 잠긴 PDF입니다. 잠금이 해제된 사본을 추가해 주세요.") }
+        guard FileAccess.isResident(url) else { throw ShelfError.message("Download this PDF from iCloud first.") }
+        guard let document = PDFDocument(url: url) else { throw ShelfError.message("The PDF file couldn't be opened.") }
+        guard !document.isLocked else { throw ShelfError.message("This PDF is locked with a password. Add an unlocked copy.") }
         return document
     }
     public static func inspect(_ url: URL, isCancelled: () -> Bool = { false }) throws -> PDFInspection {
@@ -51,14 +51,14 @@ public enum PDFService {
     }
     static func reopen(_ url: URL, pageCount: Int) throws -> PDFDocument {
         guard let pdf = PDFDocument(url: url), !pdf.isLocked, pdf.pageCount == pageCount else {
-            throw ShelfError.message("PDF가 변경되었습니다. 다시 열어 주세요.")
+            throw ShelfError.message("The PDF was changed. Open it again.")
         }
         return pdf
     }
     public static func readPage(_ book: Book, page: Int) throws -> String {
         try autoreleasepool {
             let pdf = try document(at: book.url)
-            guard page >= 1, page <= pdf.pageCount else { throw ShelfError.message("페이지는 1~\(pdf.pageCount) 범위여야 합니다.") }
+            guard page >= 1, page <= pdf.pageCount else { throw ShelfError.message("The page must be between 1 and \(pdf.pageCount).") }
             return pdf.page(at: page - 1)?.string ?? ""
         }
     }
@@ -81,19 +81,19 @@ public enum PDFService {
     }
     public static func validateOCR(source: URL, output: URL) throws -> PDFInspection {
         let original = try document(at: source), result = try document(at: output)
-        guard original.pageCount == result.pageCount, result.pageCount > 0 else { throw ShelfError.message("OCR 결과의 페이지 수가 원본과 달라 연결하지 않았습니다.") }
+        guard original.pageCount == result.pageCount, result.pageCount > 0 else { throw ShelfError.message("The OCR result has a different number of pages than the original, so it was not connected.") }
         for i in 0..<original.pageCount {
-            guard let a = original.page(at: i), let b = result.page(at: i) else { throw ShelfError.message("OCR 결과에 읽을 수 없는 페이지가 있습니다.") }
-            guard a.rotation == b.rotation else { throw ShelfError.message("OCR 결과의 페이지 회전이 변경되어 연결하지 않았습니다.") }
+            guard let a = original.page(at: i), let b = result.page(at: i) else { throw ShelfError.message("The OCR result has a page that can't be read.") }
+            guard a.rotation == b.rotation else { throw ShelfError.message("The page rotation changed in the OCR result, so it was not connected.") }
             for box in [PDFDisplayBox.mediaBox, .cropBox] {
                 let x = a.bounds(for: box), y = b.bounds(for: box)
                 guard abs(x.minX-y.minX) <= 0.01, abs(x.minY-y.minY) <= 0.01, abs(x.width-y.width) <= 0.01, abs(x.height-y.height) <= 0.01 else {
-                    throw ShelfError.message("OCR 결과의 페이지 크기 또는 잘림 영역이 변경되어 연결하지 않았습니다.")
+                    throw ShelfError.message("The page size or crop area changed in the OCR result, so it was not connected.")
                 }
             }
         }
         let inspection = try inspect(output)
-        guard inspection.textPages > 0 else { throw ShelfError.message("OCR 결과에서 텍스트를 찾지 못했습니다.") }
+        guard inspection.textPages > 0 else { throw ShelfError.message("No text was found in the OCR result.") }
         return inspection
     }
 }

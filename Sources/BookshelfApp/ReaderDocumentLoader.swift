@@ -18,7 +18,7 @@ struct PDFFileVersion: Codable, Equatable, Sendable {
     init(_ url: URL) throws {
         var info = stat()
         guard url.path.withCString({ stat($0, &info) }) == 0 else {
-            throw ShelfError.message("PDF 파일 정보를 읽지 못했습니다.")
+            throw ShelfError.message("The PDF file information couldn't be read.")
         }
         path = FileAccess.canonicalPath(url)
         device = info.st_dev; inode = info.st_ino; bytes = info.st_size
@@ -46,7 +46,7 @@ struct OpenedPDF {
             let version = try PDFFileVersion(url)
             let pdf = try PDFService.document(at: url)
             let pageCount = pdf.pageCount
-            guard try PDFFileVersion(url) == version else { throw ShelfError.message("PDF가 변경되었습니다. 다시 열어 주세요.") }
+            guard try PDFFileVersion(url) == version else { throw ShelfError.message("The PDF was changed. Open it again.") }
             return OpenedPDF(document: pdf, version: version, pageCount: pageCount)
         }.value
         try Task.checkCancellation()

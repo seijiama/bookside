@@ -5,9 +5,9 @@ public enum ReadingStatus: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .unread: return "읽기 전"
-        case .reading: return "읽는 중"
-        case .finished: return "읽은 책"
+        case .unread: return "Not Started"
+        case .reading: return "Reading"
+        case .finished: return "Finished"
         }
     }
     public var symbol: String {
@@ -29,8 +29,8 @@ public struct ReadingSummary: Codable, Equatable, Sendable {
     public var label: String {
         switch status {
         case .unread: return status.title
-        case .reading: return "\(completedCount + 1)회독 중"
-        case .finished: return "\(completedCount)회독 완료"
+        case .reading: return completedCount == 0 ? status.title : "Read-through \(completedCount + 1)"
+        case .finished: return completedCount == 1 ? "Read once" : "Read \(completedCount) times"
         }
     }
 }
@@ -48,5 +48,5 @@ public struct NoteCount: Codable, Equatable, Sendable {
     public init() {}
     public var total: Int { notebook + excerpts }
     public var badge: String { total > 99 ? "99+" : String(total) }
-    public var description: String { "책 노트 \(notebook)개, 발췌 메모 \(excerpts)개" }
+    public var description: String { "\(counted(notebook, "book note")), \(counted(excerpts, "quote"))" }
 }

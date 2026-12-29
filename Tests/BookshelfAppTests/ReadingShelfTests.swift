@@ -162,7 +162,7 @@ import BookshelfCore
         XCTAssertEqual(model.page, 1)
         model.showReadingShelf()
         XCTAssertEqual(try store.book(book.id).lastPage, 1)
-        XCTAssertEqual(model.readingSummary(book).label, "2회독 중")
+        XCTAssertEqual(model.readingSummary(book).label, "Read-through 2")
         model.completeReading(book); model.completeReading(book)
         XCTAssertEqual(model.readingSummary(book).completedCount, 2)
     }

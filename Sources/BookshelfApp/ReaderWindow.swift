@@ -13,7 +13,7 @@ struct ReaderWindow: View {
                     Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
                     Text(message).font(.system(size: ReaderTokens.captionFont)).textSelection(.enabled)
                     Spacer()
-                    Button { model.errorMessage = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("오류 닫기")
+                    Button { model.errorMessage = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Dismiss error")
                 }.padding(12).background(Color.orange.opacity(0.08))
                 Divider()
             }
@@ -22,7 +22,7 @@ struct ReaderWindow: View {
                     ProgressView().controlSize(.small)
                     Text(model.ocrMessage).font(.system(size: ReaderTokens.captionFont))
                     Spacer()
-                    Button("취소") { model.cancelOCR() }.controlSize(.small)
+                    Button("Cancel") { model.cancelOCR() }.controlSize(.small)
                 }.padding(.horizontal, 18).padding(.vertical, 10).background(Color.accentColor.opacity(0.06))
                 Divider()
             }
@@ -41,7 +41,7 @@ struct ReaderWindow: View {
                     Text(information).lineLimit(2)
                     Spacer()
                     Button { model.information = nil } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.borderless).accessibilityLabel("알림 닫기")
+                        .buttonStyle(.borderless).accessibilityLabel("Dismiss message")
                 }.font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
             }
         }
@@ -50,12 +50,12 @@ struct ReaderWindow: View {
         .background(ReaderMaterial(material: .underWindowBackground))
         .tint(ReaderStyle.accent)
         .toolbar {
-            // The sidebar toggle stays first so it does not move when the 서재 button appears.
+            // The sidebar toggle stays first so it does not move when the Library button appears.
             ToolbarItemGroup(placement: .navigation) {
                 Button { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { model.sidebarVisible.toggle() } } label: { Image(systemName: "sidebar.left") }.help(model.shortcutHint(.leftSidebar)).accessibilityLabel(ReaderAction.leftSidebar.title)
                 if model.isReadingBook {
-                    Button { model.showLibrary() } label: { Label("서재", systemImage: "chevron.left").labelStyle(.titleAndIcon) }
-                        .help(model.shortcutHint(.library)).accessibilityLabel("서재로 돌아가기")
+                    Button { model.showLibrary() } label: { Label("Library", systemImage: "chevron.left").labelStyle(.titleAndIcon) }
+                        .help(model.shortcutHint(.library)).accessibilityLabel("Back to library")
                 }
             }
             // The library screens carry their own large heading, so only the reader gets a centered title.
@@ -67,8 +67,8 @@ struct ReaderWindow: View {
             ToolbarItemGroup {
                 if model.isReadingBook { ReaderToolbarControls(model: model) }
                 else {
-                    Menu { Button("PDF 추가…") { model.chooseFiles() }; Button("폴더 추가…") { model.chooseFiles(folder: true) } } label: { Image(systemName: "plus") }
-                        .help("서재에 추가").accessibilityLabel("서재에 추가")
+                    Menu { Button("Add PDFs…") { model.chooseFiles() }; Button("Add Folder…") { model.chooseFiles(folder: true) } } label: { Image(systemName: "plus") }
+                        .help("Add to library").accessibilityLabel("Add to library")
                 }
                 // The library has no Pi panel, so its toggle appears only while reading.
                 if model.isReadingBook && AgentRuntime.bridgeURL != nil {
@@ -99,7 +99,7 @@ struct ReaderSurface: View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottom) {
                 if model.isOpening {
-                    ProgressView("책을 펼치고 있습니다.").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView("Opening the book.").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.document != nil {
                     if model.textMode { readableText } else { PDFReaderView(model: model) }
                 } else { unavailableBook }
@@ -118,7 +118,7 @@ struct ReaderSurface: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    Text("PDF \(model.page)쪽").font(.system(size: ReaderTokens.captionFont, weight: .medium)).foregroundStyle(ReaderStyle.accent)
+                    Text("PDF p. \(model.page)").font(.system(size: ReaderTokens.captionFont, weight: .medium)).foregroundStyle(ReaderStyle.accent)
                     Text(pageText).font(.system(size: 17)).lineSpacing(9).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.padding(32).frame(maxWidth: 720)
@@ -147,7 +147,7 @@ struct ReaderSurface: View {
 
     private var pageText: String {
         let text = model.document?.page(at: model.page - 1)?.string ?? ""
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "이 페이지에는 텍스트가 없습니다. 툴바의 책 제목을 눌러 텍스트를 인식할 수 있습니다." : text
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "This page has no text. Click the book title in the toolbar to recognize text." : text
     }
 
     private func turnTextPage(_ press: KeyPress) -> KeyPress.Result {
@@ -172,11 +172,11 @@ struct ReaderSurface: View {
         VStack(spacing: 16) {
             Image(systemName: book.isAvailable ? "doc.questionmark" : "icloud.and.arrow.down").font(.system(size: 35, weight: .light)).foregroundStyle(.secondary)
             Text(book.title).font(.title3)
-            Text(book.isAvailable ? "파일을 다시 열어보세요." : "이 책은 iCloud에서 다운로드해야 합니다.").foregroundStyle(.secondary)
+            Text(book.isAvailable ? "Try opening the file again." : "This book must be downloaded from iCloud.").foregroundStyle(.secondary)
             HStack {
-                if !book.isAvailable { Button("다운로드 요청") { model.downloadBook() } }
-                Button("다시 열기") { model.selectBook(book) }
-                Button("Finder에서 보기") { model.revealSource() }
+                if !book.isAvailable { Button("Request Download") { model.downloadBook() } }
+                Button("Open Again") { model.selectBook(book) }
+                Button("Show in Finder") { model.revealSource() }
             }
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -184,11 +184,11 @@ struct ReaderSurface: View {
     private var selectionActions: some View {
         HStack(spacing: 14) {
             Image(systemName: "text.quote").foregroundStyle(ReaderStyle.accent)
-            Text("\(model.selection.reduce(0) { $0 + $1.quote.count })자 선택").font(.system(size: ReaderTokens.captionFont))
+            Text("\(counted(model.selection.reduce(0) { $0 + $1.quote.count }, "character")) selected").font(.system(size: ReaderTokens.captionFont))
             Divider().frame(height: 18)
-            Button("발췌 메모에 담기") { model.saveSelection() }
-                .buttonStyle(.borderless).font(.system(size: ReaderTokens.captionFont, weight: .semibold)).accessibilityLabel("발췌 메모에 담기")
-            ReaderIconButton(symbol: "xmark", label: "선택 닫기") { model.selection = []; model.pdfView?.clearSelection() }
+            Button("Save Quote") { model.saveSelection() }
+                .buttonStyle(.borderless).font(.system(size: ReaderTokens.captionFont, weight: .semibold)).accessibilityLabel("Save Quote")
+            ReaderIconButton(symbol: "xmark", label: "Clear selection") { model.selection = []; model.pdfView?.clearSelection() }
         }.padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ReaderTokens.radiusPanel, style: .continuous))
             .modifier(ReaderSurfaceBorder(radius: ReaderTokens.radiusPanel))
@@ -203,20 +203,20 @@ struct ReaderSurface: View {
             }.frame(height: 2).accessibilityHidden(true)
             HStack(spacing: 12) {
                 ReaderIconButton(symbol: model.bookmarks.contains(model.page) ? "bookmark.fill" : "bookmark",
-                                 label: model.bookmarks.contains(model.page) ? "책갈피 해제" : "책갈피 추가",
+                                 label: model.bookmarks.contains(model.page) ? "Remove Bookmark" : "Add Bookmark",
                                  selected: model.bookmarks.contains(model.page)) { model.toggleBookmark() }
                     .disabled(model.document == nil)
                 Spacer(minLength: 0)
                 HStack(spacing: 12) {
                     pageButton(forward: false)
                     HStack(spacing: 6) {
-                        TextField("페이지", text: $pageEntry)
+                        TextField("Page", text: $pageEntry)
                             .focused($pageEntryFocused)
                             .textFieldStyle(.plain).font(.system(size: ReaderTokens.bodyFont, weight: .semibold)).monospacedDigit()
                             .multilineTextAlignment(.center).frame(width: 48, height: 28)
                             .background(ReaderStyle.muted, in: RoundedRectangle(cornerRadius: ReaderTokens.radiusMedium))
                             .onSubmit { if let number = Int(pageEntry) { model.goToPage(number, focusReader: true) }; pageEntry = String(model.page) }
-                            .accessibilityLabel("페이지 번호").help("페이지 번호를 입력하고 Return")
+                            .accessibilityLabel("Page number").help("Type a page number and press Return")
                         Text("/ \(pageCount)").font(.system(size: ReaderTokens.captionFont)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     pageButton(forward: true)
@@ -229,12 +229,12 @@ struct ReaderSurface: View {
     }
 
     private func pageButton(forward: Bool) -> some View {
-        ReaderIconButton(symbol: forward ? "chevron.right" : "chevron.left", label: forward ? "다음 페이지" : "이전 페이지") {
+        ReaderIconButton(symbol: forward ? "chevron.right" : "chevron.left", label: forward ? "Next page" : "Previous page") {
             model.goToPage(model.page + (forward ? 1 : -1), focusReader: true)
         }
             .disabled(model.document == nil || (forward ? model.page >= pageCount : model.page <= 1))
-            .help(forward ? "다음 페이지 (오른쪽 방향키)" : "이전 페이지 (왼쪽 방향키)")
-            .accessibilityLabel(forward ? "다음 페이지" : "이전 페이지")
+            .help(forward ? "Next page (Right Arrow)" : "Previous page (Left Arrow)")
+            .accessibilityLabel(forward ? "Next page" : "Previous page")
     }
 }
 
@@ -244,11 +244,11 @@ struct EmptyLibraryView: View {
         VStack(spacing: 18) {
             Image(systemName: "book.pages").font(.system(size: 42, weight: .light)).foregroundStyle(.secondary)
                 .frame(width: 88, height: 88).background(.regularMaterial, in: RoundedRectangle(cornerRadius: ReaderTokens.radiusPanel))
-            Text("책에서 시작되는 생각").font(.system(size: 24, weight: .medium))
-            Text("PDF를 읽고, 문장을 남기고, 내 말로 정리해보세요.").font(.system(size: ReaderTokens.controlFont)).foregroundStyle(.secondary)
-            HStack(spacing: 12) { Button("PDF 추가…") { model.chooseFiles() }.buttonStyle(.borderedProminent); Button("폴더 연결…") { model.chooseFiles(folder: true) } }.padding(.top, 10)
-            if !model.books.isEmpty { Text("왼쪽 책장에서 읽을 책을 선택할 수 있습니다.").font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary) }
-            Text("원본은 제자리에. 메모는 이 Mac에.").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.tertiary).padding(.top, 35)
+            Text("Ideas start with a book").font(.system(size: 24, weight: .medium))
+            Text("Read a PDF, save passages and put them in your own words.").font(.system(size: ReaderTokens.controlFont)).foregroundStyle(.secondary)
+            HStack(spacing: 12) { Button("Add PDFs…") { model.chooseFiles() }.buttonStyle(.borderedProminent); Button("Add Folder…") { model.chooseFiles(folder: true) } }.padding(.top, 10)
+            if !model.books.isEmpty { Text("Choose a book to read from the library on the left.").font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary) }
+            Text("Originals stay where they are. Notes stay on this Mac.").font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.tertiary).padding(.top, 35)
         }
     }
 }
@@ -284,25 +284,25 @@ struct BookTitleMenu: View {
         Menu {
             Section(summary.label) { ReadingActions(model: model, book: book) }
             Divider()
-            Button("책장에서 보기") { model.revealCurrentBook() }
-            Button("Finder에서 보기") { model.revealSource() }
+            Button("Show in Library") { model.revealCurrentBook() }
+            Button("Show in Finder") { model.revealSource() }
             Divider()
-            Section(model.isInspecting ? "텍스트 확인 중" : book.textStatus) {
-                Button("텍스트 인식…") { model.startOCR() }
+            Section(model.isInspecting ? "Checking text" : book.textStatus) {
+                Button("Recognize Text…") { model.startOCR() }
                     .disabled(model.ocrRunning || !book.isAvailable || (book.pageCount > 0 && book.textPages == book.pageCount))
-                Button("기존 OCR 개선…") { model.startOCR(mode: .replaceText) }.disabled(model.ocrRunning || !book.isAvailable)
-                Button("생성한 OCR 사본 검토…") { model.reviewLatestOCR() }.disabled(model.ocrRunning)
-                Button("원본 PDF 사용") { model.useOriginalPDF() }.disabled(model.ocrRunning || book.ocrPath == nil)
+                Button("Improve Existing OCR…") { model.startOCR(mode: .replaceText) }.disabled(model.ocrRunning || !book.isAvailable)
+                Button("Review New OCR Copy…") { model.reviewLatestOCR() }.disabled(model.ocrRunning)
+                Button("Use Original PDF") { model.useOriginalPDF() }.disabled(model.ocrRunning || book.ocrPath == nil)
             }
             Divider()
-            Button("메모 내보내기…") { model.exportNotes() }
-            Button("AI로 이어가기") { model.copyContext() }
-                .help("현재 책과 메모를 외부 AI에 전달할 문맥으로 복사합니다.")
+            Button("Export Notes…") { model.exportNotes() }
+            Button("Continue with AI") { model.copyContext() }
+                .help("Copies a prompt about this book and your notes to paste into another AI app.")
         } label: {
             Text(book.title).font(.system(size: ReaderTokens.controlFont, weight: .semibold)).lineLimit(1).truncationMode(.middle)
         }
         .menuStyle(.borderlessButton).frame(maxWidth: 420)
-        .help(book.title).accessibilityLabel("\(book.title), 책 메뉴").accessibilityIdentifier("current-book-title")
+        .help(book.title).accessibilityLabel("\(book.title), book menu").accessibilityIdentifier("current-book-title")
     }
 }
 
@@ -310,17 +310,17 @@ struct BookTitleMenu: View {
 struct ReaderToolbarControls: View {
     @ObservedObject var model: AppModel
     var body: some View {
-        ReaderPicker(choices: [("원문", false), ("텍스트", true)], selection: $model.textMode, label: "보기 방식")
+        ReaderPicker(choices: [("PDF", false), ("Text", true)], selection: $model.textMode, label: "View mode")
             .frame(width: 112, height: 24).disabled(model.document == nil)
         if !model.textMode {
             Menu {
-                Picker("페이지 표시", selection: $model.continuousReading) {
-                    Text("한 쪽씩 보기").tag(false)
-                    Text("연속 스크롤").tag(true)
+                Picker("Page display", selection: $model.continuousReading) {
+                    Text("Single Page").tag(false)
+                    Text("Continuous Scroll").tag(true)
                 }.pickerStyle(.inline)
             } label: {
-                Label(model.continuousReading ? "연속 스크롤" : "한 쪽씩 보기", systemImage: model.continuousReading ? "rectangle.stack" : "rectangle.portrait")
-            }.help("페이지 표시 방식").accessibilityLabel("페이지 표시 방식")
+                Label(model.continuousReading ? "Continuous Scroll" : "Single Page", systemImage: model.continuousReading ? "rectangle.stack" : "rectangle.portrait")
+            }.help("Page display").accessibilityLabel("Page display")
             ControlGroup {
                 Button { model.zoom(.zoomOut) } label: { Image(systemName: "minus.magnifyingglass") }
                     .help(model.shortcutHint(.zoomOut)).accessibilityLabel(ReaderAction.zoomOut.title)
@@ -331,7 +331,7 @@ struct ReaderToolbarControls: View {
                     Button(ReaderAction.zoomIn.title) { model.zoom(.zoomIn) }
                     Button(ReaderAction.zoomOut.title) { model.zoom(.zoomOut) }
                 } label: { Text(model.zoomLabel).monospacedDigit() }
-                    .help("확대/축소 비율").accessibilityLabel("확대/축소 비율 \(model.zoomLabel)")
+                    .help("Zoom level").accessibilityLabel("Zoom level \(model.zoomLabel)")
                 Button { model.zoom(.zoomIn) } label: { Image(systemName: "plus.magnifyingglass") }
                     .help(model.shortcutHint(.zoomIn)).accessibilityLabel(ReaderAction.zoomIn.title)
             }.disabled(!model.canZoom)

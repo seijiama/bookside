@@ -128,11 +128,11 @@ system-wide selection. Use the same toolchain for build and tests.
 
 ## Read your first PDF
 
-1. Choose **PDF 추가…** (`Command-O`) for PDFs, or **폴더 추가…**
+1. Choose **Add PDFs…** (`Command-O`) for PDFs, or **Add Folder…**
    (`Command-Shift-O`) to scan a folder recursively.
 2. Select a book in the sidebar. Download cloud-only files in Finder first.
-3. Read **원문** (original PDF) or switch to **텍스트** (extracted text).
-4. Write in **메모** (notebook). Wait for **저장됨** (saved).
+3. Read the original in **PDF** view or switch to **Text** (extracted text).
+4. Write in **Notes**. Wait for **Saved**.
 5. Quit and reopen. Select the book to resume its saved page and notes.
 
 PDFs stay at their original paths. The first folder below an imported root becomes

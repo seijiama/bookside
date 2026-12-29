@@ -18,12 +18,12 @@ struct ChatArtifactView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Label(kind == "mermaid" ? "다이어그램" : kind == "svg" ? "그림" : "인터랙티브 자료", systemImage: "rectangle.3.group")
+                Label(kind == "mermaid" ? "Diagram" : kind == "svg" ? "Figure" : "Interactive", systemImage: "rectangle.3.group")
                     .font(.system(size: ReaderTokens.detailFont, weight: .medium))
                 Spacer()
-                Button(showSource ? "미리보기" : "코드") { showSource.toggle() }.buttonStyle(.borderless)
+                Button(showSource ? "Preview" : "Code") { showSource.toggle() }.buttonStyle(.borderless)
                 Button { expanded = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .buttonStyle(.borderless).accessibilityLabel("시각 자료 크게 보기").help("시각 자료 크게 보기")
+                    .buttonStyle(.borderless).accessibilityLabel("Enlarge visual").help("Enlarge visual")
             }.font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary).padding(10)
             ReaderHairline()
             if showSource {
@@ -33,7 +33,7 @@ struct ChatArtifactView: View {
                 ArtifactWebView(kind: kind, source: source, height: $height, error: $renderError)
                     .frame(height: height)
                 if renderError != nil {
-                    Text("이 자료를 표시하지 못했습니다. 코드 보기에서 원문을 확인할 수 있습니다.")
+                    Text("This visual couldn't be shown. Choose Code to see its source.")
                         .font(.system(size: ReaderTokens.detailFont)).foregroundStyle(.secondary).padding(12)
                 }
             }
@@ -56,16 +56,16 @@ private struct ArtifactExpandedView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("시각 자료").font(.headline)
+                Text("Visual").font(.headline)
                 Spacer()
-                Button { zoom = max(0.5, zoom - 0.25) } label: { Image(systemName: "minus.magnifyingglass") }.accessibilityLabel("시각 자료 축소")
+                Button { zoom = max(0.5, zoom - 0.25) } label: { Image(systemName: "minus.magnifyingglass") }.accessibilityLabel("Zoom out")
                 Text("\(Int(zoom * 100))%").font(.system(size: ReaderTokens.captionFont)).monospacedDigit().frame(width: 45)
-                Button { zoom = min(3, zoom + 0.25) } label: { Image(systemName: "plus.magnifyingglass") }.accessibilityLabel("시각 자료 확대")
-                Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button { zoom = min(3, zoom + 0.25) } label: { Image(systemName: "plus.magnifyingglass") }.accessibilityLabel("Zoom in")
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(16)
             ReaderHairline()
             ArtifactWebView(kind: kind, source: source, height: $height, error: $error, zoom: zoom)
-            if error != nil { Text("자료의 형식을 확인해 주세요.").font(.callout).padding() }
+            if error != nil { Text("Check the format of this visual.").font(.callout).padding() }
         }.frame(minWidth: 760, idealWidth: 960, minHeight: 560, idealHeight: 720)
     }
 }
@@ -87,11 +87,11 @@ struct ArtifactWebView: NSViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.underPageBackgroundColor = .textBackgroundColor
         view.navigationDelegate = context.coordinator; view.allowsMagnification = true
-        view.setAccessibilityLabel("시각 자료 미리보기")
+        view.setAccessibilityLabel("Visual preview")
         if let file = Bundle.main.resourceURL?.appendingPathComponent("Agent/renderer.html"), FileManager.default.fileExists(atPath: file.path) {
             context.coordinator.rendererURL = file
             view.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
-        } else { DispatchQueue.main.async { error = "렌더러가 포함된 앱으로 실행해 주세요." } }
+        } else { DispatchQueue.main.async { error = "Run a build of the app that includes the renderer." } }
         return view
     }
     func updateNSView(_ view: WKWebView, context: Context) {
@@ -117,7 +117,7 @@ struct ArtifactWebView: NSViewRepresentable {
             // Only the bundled host and its opaque srcdoc child may navigate here.
             // Bundle URLs can have a base URL and /var aliases, unlike WebKit's absolute request URL.
             let allowed = ArtifactNavigationPolicy.allows(url, renderer: rendererURL, mainFrame: action.targetFrame?.isMainFrame != false)
-            if !allowed && action.targetFrame?.isMainFrame == true { parent.error = "미리보기 파일 경로를 확인하지 못했습니다." }
+            if !allowed && action.targetFrame?.isMainFrame == true { parent.error = "The preview file path couldn't be verified." }
             decisionHandler(allowed ? .allow : .cancel)
         }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { parent.error = error.localizedDescription }
@@ -136,9 +136,9 @@ struct ArtifactWebView: NSViewRepresentable {
                 let next = CGFloat(min(480, max(180, height)))
                 if abs(parent.height - next) > 1 { parent.height = next }
             }
-            if value["state"] as? String == "error" { parent.error = value["error"] as? String ?? "표시 오류" }
+            if value["state"] as? String == "error" { parent.error = value["error"] as? String ?? "Display error" }
             if value["state"] as? String == "ready" { parent.error = nil }
         }
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { parent.error = "미리보기가 중단됐습니다." }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { parent.error = "The preview stopped." }
     }
 }

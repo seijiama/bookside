@@ -9,15 +9,15 @@ struct BookSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 Image(systemName: "books.vertical").foregroundStyle(.secondary)
-                Text("나의 서재").font(.system(size: 16, weight: .semibold))
+                Text("My Library").font(.system(size: 16, weight: .semibold))
                 Spacer()
                 if model.activeBook != nil {
-                    ReaderIconButton(symbol: "scope", label: "현재 읽는 책 찾기") { model.revealCurrentBook() }
+                    ReaderIconButton(symbol: "scope", label: "Find the open book") { model.revealCurrentBook() }
                 }
                 Text("\(model.books.count)").font(.system(size: ReaderTokens.detailFont, weight: .medium)).monospacedDigit()
                     .foregroundStyle(.secondary).padding(.horizontal, 7).padding(.vertical, 3)
                     .background(ReaderStyle.muted, in: Capsule())
-                    .accessibilityLabel("\(model.books.count)권")
+                    .accessibilityLabel(counted(model.books.count, "book"))
             }.padding(.horizontal, 20).frame(height: ReaderStyle.toolbarHeight)
             VStack(spacing: 3) {
                 ForEach(ReadingStatus.allCases, id: \.self) { status in
@@ -31,22 +31,22 @@ struct BookSidebar: View {
                             .background(model.readingShelfVisible && model.shelfStatus == status ? ReaderStyle.selection : .clear,
                                         in: RoundedRectangle(cornerRadius: ReaderTokens.radiusLarge))
                             .contentShape(RoundedRectangle(cornerRadius: ReaderTokens.radiusLarge))
-                    }.buttonStyle(.plain).accessibilityLabel(status.title + " 책장")
-                        .accessibilityValue("\(model.bookCount(in: status))권")
+                    }.buttonStyle(.plain).accessibilityLabel(status.title + " shelf")
+                        .accessibilityValue(counted(model.bookCount(in: status), "book"))
                         .accessibilityAddTraits(model.readingShelfVisible && model.shelfStatus == status ? .isSelected : [])
                 }
             }.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 10)
-            ReaderSearchField(prompt: "제목 또는 분야 검색", label: "책 검색", text: $model.libraryQuery)
+            ReaderSearchField(prompt: "Search title or category", label: "Book search", text: $model.libraryQuery)
                 .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 16)
             HStack {
-                Text(model.libraryQuery.isEmpty ? "전체 책장" : "검색 결과")
+                Text(model.libraryQuery.isEmpty ? "All Books" : "Results")
                 Spacer()
-                if !model.libraryQuery.isEmpty { Text("\(model.filteredBooks.count)권").monospacedDigit() }
+                if !model.libraryQuery.isEmpty { Text(counted(model.filteredBooks.count, "book")).monospacedDigit() }
                 LibrarySortMenu(model: model, compact: true)
             }.font(.system(size: ReaderTokens.detailFont, weight: .medium)).foregroundStyle(.secondary)
                 .padding(.horizontal, 20).padding(.bottom, 8)
             if model.isImporting {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("PDF 목록을 읽고 있습니다.") }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading the PDF list.") }
                     .font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary).padding(16)
             }
             ScrollViewReader { proxy in
@@ -63,7 +63,7 @@ struct BookSidebar: View {
                         if model.filteredBooks.isEmpty && !model.isImporting {
                             VStack(spacing: 10) {
                                 Image(systemName: model.libraryQuery.isEmpty ? "books.vertical" : "magnifyingglass").font(.system(size: 24, weight: .light))
-                                Text(model.libraryQuery.isEmpty ? "PDF를 추가해 서재를 시작하세요." : "검색한 책이 없습니다.")
+                                Text(model.libraryQuery.isEmpty ? "Add a PDF to start your library." : "No books match your search.")
                                     .font(.system(size: ReaderTokens.captionFont)).multilineTextAlignment(.center)
                             }.foregroundStyle(.secondary).padding(20).allowsHitTesting(false)
                         }
@@ -96,11 +96,11 @@ private struct BookRow: View {
                     Text(book.title).font(.system(size: ReaderTokens.controlFont, weight: selected ? .semibold : .medium))
                         .lineLimit(2).foregroundStyle(.primary)
                     if let currentPage {
-                        Label("펼친 책  \(currentPage)쪽", systemImage: "book.fill")
+                        Label("Open  p. \(currentPage)", systemImage: "book.fill")
                             .font(.system(size: ReaderTokens.detailFont, weight: .medium)).monospacedDigit()
                             .foregroundStyle(ReaderStyle.accent).lineLimit(1)
                     } else {
-                        Text(summary.status == .reading ? "\(summary.label), \(book.lastPage)쪽" : summary.label)
+                        Text(summary.status == .reading ? "\(summary.label), p. \(book.lastPage)" : summary.label)
                             .font(.system(size: ReaderTokens.detailFont)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -108,7 +108,7 @@ private struct BookRow: View {
                 NoteCountBadge(count: noteCount)
                 if !FileAccess.hasLocalData(book.url) {
                     Image(systemName: "icloud.and.arrow.down").font(.system(size: ReaderTokens.captionFont)).foregroundStyle(.secondary)
-                        .accessibilityLabel("iCloud 다운로드 필요")
+                        .accessibilityLabel("Needs download from iCloud")
                 }
             }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(selected ? ReaderStyle.selection : (hovering ? ReaderStyle.muted : .clear),
@@ -116,7 +116,7 @@ private struct BookRow: View {
                 .contentShape(RoundedRectangle(cornerRadius: ReaderTokens.radiusLarge))
         }.buttonStyle(.plain).onHover { hovering = $0 }
             .help(book.title).accessibilityLabel(book.title).accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityValue(summary.label + ", 메모 \(noteCount.total)개" + (currentPage.map { ", 펼친 책 PDF \($0)쪽" } ?? ""))
+            .accessibilityValue(summary.label + ", " + counted(noteCount.total, "note") + (currentPage.map { ", open at PDF page \($0)" } ?? ""))
     }
 }
 

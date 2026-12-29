@@ -55,16 +55,16 @@ func stderr(_ text: String) { FileHandle.standardError.write(Data((text + "\n").
             return
         }
         let store = try LibraryStore()
-        func argument(_ index: Int) throws -> String { guard args.indices.contains(index) else { throw ShelfError.message("필수 인자가 없습니다. bookside-cli --help를 확인해 주세요.") }; return args[index] }
+        func argument(_ index: Int) throws -> String { guard args.indices.contains(index) else { throw ShelfError.message("A required argument is missing. See bookside-cli --help.") }; return args[index] }
         /// `--pages A-B` plus the flags a command allows, after the book ID.
         func structurePages(_ book: Book, flags: Set<String>) throws -> ClosedRange<Int> {
             let options = Array(args.dropFirst(2))
-            guard let index = options.firstIndex(of: "--pages"), options.indices.contains(index + 1) else { throw ShelfError.message("--pages <첫 쪽>-<끝 쪽>이 필요합니다.") }
+            guard let index = options.firstIndex(of: "--pages"), options.indices.contains(index + 1) else { throw ShelfError.message("--pages <first page>-<last page> is required.") }
             var rest = options; rest.removeSubrange(index...(index + 1))
-            guard Set(rest).isSubset(of: flags), rest.count == Set(rest).count else { throw ShelfError.message("알 수 없는 옵션입니다. bookside-cli --help를 확인해 주세요.") }
+            guard Set(rest).isSubset(of: flags), rest.count == Set(rest).count else { throw ShelfError.message("Unknown option. See bookside-cli --help.") }
             return try StructureLayer.pages(options[index + 1], pageCount: PDFService.document(at: book.url).pageCount)
         }
-        func pageArgument(_ index: Int) throws -> Int { guard let page = Int(try argument(index)), page > 0 else { throw ShelfError.message("페이지는 양의 정수여야 합니다.") }; return page }
+        func pageArgument(_ index: Int) throws -> Int { guard let page = Int(try argument(index)), page > 0 else { throw ShelfError.message("The page must be a positive integer.") }; return page }
         switch command {
         case "import": print(try encoded(LibraryImporter.add(URL(fileURLWithPath: try argument(1)), to: store)))
         case "books": print(try encoded(store.books(query: args.dropFirst().joined(separator: " "))))
@@ -77,7 +77,7 @@ func stderr(_ text: String) { FileHandle.standardError.write(Data((text + "\n").
             print(try objectJSON(["book_id": book.id, "title": book.title, "page": page, "text": PDFService.readPage(book, page: page), "url": "bookside://book/\(book.id)?page=\(page)"]))
         case "search":
             let options = Array(args.dropFirst(3))
-            guard options.isEmpty || options == ["--exact-spacing"] else { throw ShelfError.message("검색 옵션은 --exact-spacing만 지원합니다.") }
+            guard options.isEmpty || options == ["--exact-spacing"] else { throw ShelfError.message("The only search option is --exact-spacing.") }
             print(try encoded(PDFService.search(store.book(argument(1)), query: argument(2), ignoreWhitespace: options.isEmpty)))
         case "notes":
             let id = try argument(1)
@@ -130,13 +130,13 @@ func stderr(_ text: String) { FileHandle.standardError.write(Data((text + "\n").
         case "doctor": print(try objectJSON(["data_directory": store.directory.path, "ocrmypdf": OCRService.executable()?.path ?? "not found", "book_count": store.books().count, "version": AppMetadata.current.version, "build_number": AppMetadata.current.buildNumber, "bundle_identifier": AppMetadata.current.bundleIdentifier]))
         case "mcp": try await runMCP(store: store)
         case "reading-mcp":
-            guard args.count == 5 || args.count == 7 else { throw ShelfError.message("독서 연결 인자를 확인해 주세요.") }
+            guard args.count == 5 || args.count == 7 else { throw ShelfError.message("Check the reading connection arguments.") }
             let scope = try BookReadingScope(mode: argument(2), startPage: pageArgument(3), endPage: pageArgument(4))
             let providedPage = args.count == 7 ? Int(args[5]) : nil
             let providedCharacters = args.count == 7 ? (Int(args[6]) ?? -1) : 0
-            guard providedCharacters >= 0, providedCharacters <= 10000 else { throw ShelfError.message("현재 페이지 문맥을 확인해 주세요.") }
+            guard providedCharacters >= 0, providedCharacters <= 10000 else { throw ShelfError.message("Check the current page context.") }
             try await runBookReadingMCP(store: store, bookID: argument(1), scope: scope, providedPage: providedPage, providedCharacters: providedCharacters)
-        default: throw ShelfError.message("알 수 없는 명령: \(command)")
+        default: throw ShelfError.message("Unknown command: \(command)")
         }
     }
 }

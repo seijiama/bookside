@@ -6,7 +6,7 @@ struct BookPagesSidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.document != nil { NativePageThumbnails(model: model) }
-            else { ProgressView("페이지를 불러오는 중").frame(maxWidth: .infinity, maxHeight: .infinity) }
+            else { ProgressView("Loading pages").frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
     }
 }
@@ -20,7 +20,7 @@ private struct NativePageThumbnails: NSViewRepresentable {
         context.coordinator.navigation.isHidden = true
         view.addSubview(context.coordinator.navigation)
         view.backgroundColor = .clear; view.pdfView = context.coordinator.navigation
-        view.setAccessibilityLabel("책 페이지 썸네일")
+        view.setAccessibilityLabel("Page thumbnails")
         return view
     }
     func updateNSView(_ view: PDFThumbnailView, context: Context) {

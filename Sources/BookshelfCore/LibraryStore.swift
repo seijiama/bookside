@@ -14,7 +14,7 @@ public final class LibraryStore: @unchecked Sendable {
         self.directory = directory
         databaseURL = directory.appendingPathComponent("library.sqlite3")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard sqlite3_open_v2(databaseURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw ShelfError.message("서재 데이터베이스를 열지 못했습니다.") }
+        guard sqlite3_open_v2(databaseURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw ShelfError.message("The library database couldn't be opened.") }
         sqlite3_busy_timeout(db, 5000)
         try exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")
         try exec("""
@@ -104,7 +104,7 @@ public final class LibraryStore: @unchecked Sendable {
         return term.isEmpty ? all : all.filter { ($0.title + $0.category).replacingOccurrences(of: " ", with: "").lowercased().contains(term) }
     }
     public func book(_ id: String) throws -> Book {
-        guard let row = try query("SELECT * FROM books WHERE id=?", [id]).first else { throw ShelfError.message("서재에서 책을 찾지 못했습니다.") }
+        guard let row = try query("SELECT * FROM books WHERE id=?", [id]).first else { throw ShelfError.message("The book wasn't found in the library.") }
         return decodeBook(row)
     }
     @discardableResult public func register(source: URL, ocr: URL?, root: URL) throws -> Book {
@@ -146,7 +146,7 @@ public final class LibraryStore: @unchecked Sendable {
         try synchronized {
             try exec("BEGIN IMMEDIATE")
             do {
-                if let expectedSourcePath, try book(bookID).activePath != expectedSourcePath { throw ShelfError.message("검토 중 다른 OCR 사본이 선택되었습니다. 현재 PDF를 유지합니다.") }
+                if let expectedSourcePath, try book(bookID).activePath != expectedSourcePath { throw ShelfError.message("Another OCR copy was selected during the review. The current PDF stays in use.") }
                 if let previous = try book(bookID).ocrPath { _ = try query("INSERT OR IGNORE INTO ocr_versions(path,book_id) VALUES(?,?)", [previous,bookID]) }
                 _ = try query("INSERT OR IGNORE INTO ocr_versions(path,book_id) VALUES(?,?)", [FileAccess.canonicalPath(url),bookID])
                 _ = try query("UPDATE books SET ocr_path=?,page_count=?,text_pages=? WHERE id=?", [FileAccess.canonicalPath(url),String(pageCount),String(textPages),bookID])
@@ -174,7 +174,7 @@ public final class LibraryStore: @unchecked Sendable {
     public func savePosition(bookID: String, page: Int) throws {
         try readingTransaction {
             let b = try book(bookID)
-            guard page > 0, b.pageCount == 0 || page <= b.pageCount else { throw ShelfError.message("유효하지 않은 페이지 번호입니다.") }
+            guard page > 0, b.pageCount == 0 || page <= b.pageCount else { throw ShelfError.message("The page number is not valid.") }
             let now = String(Date().timeIntervalSince1970)
             _ = try query("UPDATE books SET last_page=?,last_opened=? WHERE id=?", [String(page),now,bookID])
             // Only a first open starts reading automatically. Reviewing a finished
@@ -187,7 +187,7 @@ public final class LibraryStore: @unchecked Sendable {
         return Notebook(body: row["body"]!, revision: Int(row["revision"]!)!, updated: Double(row["updated"]!)!)
     }
     @discardableResult public func saveNotebook(bookID: String, body: String, expectedRevision: Int) throws -> Notebook {
-        guard body.utf8.count <= 2_000_000 else { throw ShelfError.message("메모가 너무 큽니다. 2MB 이하로 나누어 주세요.") }
+        guard body.utf8.count <= 2_000_000 else { throw ShelfError.message("The notes are too large. Split them into parts of 2 MB or less.") }
         return try synchronized {
             try exec("BEGIN IMMEDIATE")
             do {
@@ -207,7 +207,7 @@ public final class LibraryStore: @unchecked Sendable {
         }
     }
     public func saveHighlight(_ h: Highlight) throws {
-        guard h.page > 0, !h.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ShelfError.message("선택한 문장이 없습니다.") }
+        guard h.page > 0, !h.quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ShelfError.message("No text is selected.") }
         _ = try book(h.bookID)
         let rects = String(data: try JSONEncoder().encode(h.rects), encoding: .utf8)!
         _ = try query("INSERT INTO highlights(id,book_id,page,quote,comment,rects,created) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET comment=excluded.comment", [h.id,h.bookID,String(h.page),h.quote,h.comment,rects,String(h.created)])
@@ -215,7 +215,7 @@ public final class LibraryStore: @unchecked Sendable {
     public func deleteHighlight(id: String, bookID: String) throws { _ = try query("DELETE FROM highlights WHERE id=? AND book_id=?", [id,bookID]) }
     public func bookmarks(bookID: String) throws -> [Int] { try query("SELECT page FROM bookmarks WHERE book_id=? ORDER BY page", [bookID]).compactMap { Int($0["page"]!) } }
     public func toggleBookmark(bookID: String, page: Int) throws {
-        guard page > 0 else { throw ShelfError.message("페이지 번호를 확인해 주세요.") }
+        guard page > 0 else { throw ShelfError.message("Check the page number.") }
         if try bookmarks(bookID: bookID).contains(page) { _ = try query("DELETE FROM bookmarks WHERE book_id=? AND page=?", [bookID,String(page)]) }
         else { _ = try query("INSERT INTO bookmarks(book_id,page) VALUES(?,?)", [bookID,String(page)]) }
     }
@@ -230,7 +230,7 @@ public final class LibraryStore: @unchecked Sendable {
         let data = try JSONEncoder().encode(messages)
         guard data.count <= 4_000_000,
               messages.allSatisfy({ ["user", "assistant"].contains($0.role) && $0.page > 0 && ["complete", "interrupted", "failed"].contains($0.state) }) else {
-            throw ShelfError.message("대화 기록의 크기나 형식을 확인해 주세요.")
+            throw ShelfError.message("Check the size and format of the conversation history.")
         }
         return try readingTransaction {
             let current = try conversation(bookID: bookID)
@@ -265,8 +265,8 @@ public final class LibraryStore: @unchecked Sendable {
     public func setSetting(_ key: String, value: String) throws { _ = try query("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [key,value]) }
     public func exportMarkdown(bookID: String) throws -> String {
         let b = try book(bookID), n = try notebook(bookID: bookID), hs = try highlights(bookID: bookID)
-        var text = "# \(b.title)\n\n\(n.body)\n\n## 발췌 메모\n"
-        for h in hs { text += "\n### PDF \(h.page)쪽\n\n> " + h.quote.replacingOccurrences(of: "\n", with: "\n> ") + "\n\n" + h.comment + "\n" }
+        var text = "# \(b.title)\n\n\(n.body)\n\n## Quotes\n"
+        for h in hs { text += "\n### PDF p. \(h.page)\n\n> " + h.quote.replacingOccurrences(of: "\n", with: "\n> ") + "\n\n" + h.comment + "\n" }
         return text
     }
 
@@ -427,7 +427,7 @@ extension LibraryStore {
     /// Stores a new candidate or needs_review page. Returns false when the page is already accepted:
     /// acceptance is the reader's decision, so a later run never replaces it.
     @discardableResult public func saveStructurePage(_ page: StructurePage) throws -> Bool {
-        guard page.state != .accepted else { throw ShelfError.message("구조 인식 결과는 검토한 뒤에만 승인할 수 있습니다.") }
+        guard page.state != .accepted else { throw ShelfError.message("Structure results can be accepted only after a review.") }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let blocks = String(decoding: try encoder.encode(page.blocks), as: UTF8.self)
         let info = String(decoding: try encoder.encode(StructureInfo(engine: page.engine, geometry: page.geometry, reasons: page.reasons, seconds: page.seconds)), as: UTF8.self)

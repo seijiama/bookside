@@ -22,7 +22,7 @@ their folders; notes, bookmarks, and reading progress live in a local SQLite dat
 The demo is recorded from the running app; the [full video with English narration and captions](Resources/Design/evidence/readme-demo.mp4)
 runs 1:54. It reads Franz Kafka's *The Metamorphosis* in Ian Johnston's public-domain translation:
 it saves an excerpt and notes, asks Pi to compare Gregor's family, and runs OCR on scanned pages.
-The interface currently uses Korean labels; the guides explain the relevant controls in English.
+This fork's interface is in English. The demo and screenshots show the original Korean interface.
 
 ## What you can do
 
@@ -108,8 +108,8 @@ cd bookside
 ./scripts/open-app.command
 ```
 
-Choose **PDF 추가…** (`Command-O`) or **폴더 추가…** (`Command-Shift-O`), open a
-book, and write in **메모**. Reading and notes work without OCR or an AI account.
+Choose **Add PDFs…** (`Command-O`) or **Add Folder…** (`Command-Shift-O`), open a
+book, and write in **Notes**. Reading and notes work without OCR or an AI account.
 
 To install the built app in `~/Applications/Bookside.app`:
 
@@ -170,7 +170,7 @@ preserving existing `bookside` entries. Restart the clients and verify the tools
 For example: “Find my book, search for attention, and cite the PDF pages.”
 
 The CLI and MCP can read your library and notes. Your agent may send those results to its model
-provider, according to its configuration. **AI로 이어가기** in the book title menu
+provider, according to its configuration. **Continue with AI** in the book title menu
 copies a context prompt to the clipboard. See the [CLI and MCP reference](docs/03-cli-and-mcp.md)
 and [data and privacy guide](docs/07-data-and-privacy.md).
 

@@ -7,10 +7,10 @@ enum ShortcutGroup: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .view: return "보기"
-        case .navigate: return "이동"
-        case .find: return "찾기"
-        case .notes: return "책갈피와 메모"
+        case .view: return "View"
+        case .navigate: return "Go"
+        case .find: return "Find"
+        case .notes: return "Bookmarks and Notes"
         case .pi: return "Pi"
         }
     }
@@ -46,27 +46,27 @@ enum ReaderAction: String, CaseIterable, Identifiable, Codable {
     }
     var title: String {
         switch self {
-        case .leftSidebar: return "사이드바 보기/숨기기"
-        case .aiPanel: return "Pi 패널 보기/숨기기"
-        case .pages: return "페이지 목록"
-        case .notes: return "책 메모"
-        case .excerpts: return "발췌"
-        case .zoomIn: return "확대"
-        case .zoomOut: return "축소"
-        case .actualSize: return "실제 크기"
-        case .zoomToFit: return "페이지에 맞춤"
-        case .library: return "서재로 돌아가기"
-        case .previousPage: return "이전 페이지"
-        case .nextPage: return "다음 페이지"
-        case .goToPage: return "페이지로 이동"
-        case .focusReader: return "읽기 화면으로"
-        case .search: return "이 책에서 찾기"
-        case .findNext: return "다음 찾기"
-        case .findPrevious: return "이전 찾기"
-        case .bookmark: return "책갈피 추가/해제"
-        case .highlight: return "선택 문장 발췌"
-        case .saveNote: return "메모 저장"
-        case .sendMessage: return "Pi에게 질문 보내기"
+        case .leftSidebar: return "Show/Hide Sidebar"
+        case .aiPanel: return "Show/Hide Pi Panel"
+        case .pages: return "Pages"
+        case .notes: return "Notes"
+        case .excerpts: return "Quotes"
+        case .zoomIn: return "Zoom In"
+        case .zoomOut: return "Zoom Out"
+        case .actualSize: return "Actual Size"
+        case .zoomToFit: return "Zoom to Fit"
+        case .library: return "Back to Library"
+        case .previousPage: return "Previous Page"
+        case .nextPage: return "Next Page"
+        case .goToPage: return "Go to Page"
+        case .focusReader: return "Focus Reading View"
+        case .search: return "Find in Book"
+        case .findNext: return "Find Next"
+        case .findPrevious: return "Find Previous"
+        case .bookmark: return "Add/Remove Bookmark"
+        case .highlight: return "Save Selection as Quote"
+        case .saveNote: return "Save Notes"
+        case .sendMessage: return "Send Question to Pi"
         }
     }
     var defaultBinding: AppKeyBinding {
@@ -116,7 +116,7 @@ struct AppKeyBinding: Codable, Equatable {
         return KeyboardShortcut(equivalent, modifiers: flags)
     }
     var label: String {
-        guard !isUnassigned else { return "없음" }
+        guard !isUnassigned else { return "None" }
         let names = ["left":"←", "right":"→", "up":"↑", "down":"↓", "return":"↩"]
         return (modifiers & 4 != 0 ? "⌃" : "") + (modifiers & 2 != 0 ? "⌥" : "") + (modifiers & 8 != 0 ? "⇧" : "") + (modifiers & 1 != 0 ? "⌘" : "") + (names[key] ?? key.uppercased())
     }
@@ -157,26 +157,26 @@ struct AppShortcuts: Codable {
     mutating func set(_ binding: AppKeyBinding, for action: ReaderAction) throws {
         if binding.isUnassigned { overrides[action.rawValue] = binding; return }
         try Self.validate(binding, for: action)
-        if let other = ReaderAction.allCases.first(where: { $0 != action && self[$0] == binding }) { throw ShelfError.message("\(binding.label) 단축키는 ‘\(other.title)’에서 이미 쓰고 있습니다.") }
+        if let other = ReaderAction.allCases.first(where: { $0 != action && self[$0] == binding }) { throw ShelfError.message("The shortcut \(binding.label) is already used by “\(other.title)”.") }
         overrides[action.rawValue] = binding
     }
     mutating func restoreDefault(_ action: ReaderAction) throws {
         let binding = action.defaultBinding
-        if let other = ReaderAction.allCases.first(where: { $0 != action && self[$0] == binding }) { throw ShelfError.message("기본값 \(binding.label) 단축키는 ‘\(other.title)’에서 이미 쓰고 있습니다.") }
+        if let other = ReaderAction.allCases.first(where: { $0 != action && self[$0] == binding }) { throw ShelfError.message("The default shortcut \(binding.label) is already used by “\(other.title)”.") }
         overrides[action.rawValue] = nil
     }
     static func validate(_ binding: AppKeyBinding, for action: ReaderAction) throws {
         guard binding.modifiers & ~15 == 0, binding.key.count == 1 || AppKeyBinding.namedKeys.contains(binding.key) else {
-            throw ShelfError.message("이 키는 단축키로 쓸 수 없습니다.")
+            throw ShelfError.message("This key can't be used as a shortcut.")
         }
         let command = binding.modifiers & 1 != 0, option = binding.modifiers & 2 != 0, control = binding.modifiers & 4 != 0
         if !command {
             // ⌃ alone edits text (⌃A, ⌃E, ⌃K) and switches Spaces; ⌥ alone types characters or moves by word.
             guard option, !control, binding.isArrow, action.yieldsToTextInput else {
-                throw ShelfError.message("Command와 함께 눌러 주세요. Option만 쓰는 조합은 페이지 이동 화살표에만 쓸 수 있습니다.")
+                throw ShelfError.message("Include the Command key. Option on its own works only with arrow keys for turning pages.")
             }
         }
-        if reserved.contains(binding) { throw ShelfError.message("\(binding.label) 단축키는 macOS나 앱 메뉴에서 쓰고 있습니다.") }
+        if reserved.contains(binding) { throw ShelfError.message("The shortcut \(binding.label) is used by macOS or the app menus.") }
     }
     /// Saved overrides win over defaults. An invalid or duplicate override falls back to its default,
     /// and a default that a saved override already uses is left unassigned.
@@ -202,7 +202,7 @@ struct ShortcutRecorder: NSViewRepresentable {
     func makeNSView(context: Context) -> RecorderButton {
         let button = RecorderButton(); button.bezelStyle = .rounded; button.controlSize = .small
         button.target = button; button.action = #selector(RecorderButton.beginRecording)
-        button.setAccessibilityLabel(action + " 단축키 변경"); return button
+        button.setAccessibilityLabel("Change shortcut for " + action); return button
     }
     func updateNSView(_ button: RecorderButton, context: Context) { button.bindingLabel = label; button.onChange = onChange; if !button.recording { button.title = label } }
     static func dismantleNSView(_ button: RecorderButton, coordinator: ()) { button.stop() }
@@ -213,7 +213,7 @@ struct ShortcutRecorder: NSViewRepresentable {
         private var monitor: Any?
         override var acceptsFirstResponder: Bool { true }
         @objc func beginRecording() {
-            window?.makeFirstResponder(self); recording = true; title = "키를 눌러 주세요"
+            window?.makeFirstResponder(self); recording = true; title = "Press keys"
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, self.recording, self.window?.firstResponder === self, event.window === self.window else { return event }

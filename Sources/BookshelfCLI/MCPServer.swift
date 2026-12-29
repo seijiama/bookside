@@ -36,7 +36,7 @@ func runMCP(store: LibraryStore) async throws {
     ]
     try await serveReadOnlyTools(tools) { params in
         let args = params.arguments ?? [:]
-        func id() throws -> String { guard let id = args["book_id"]?.stringValue else { throw ShelfError.message("book_id가 필요합니다.") }; return id }
+        func id() throws -> String { guard let id = args["book_id"]?.stringValue else { throw ShelfError.message("book_id is required.") }; return id }
         let result: String
         switch params.name {
         case "list_books":
@@ -44,12 +44,12 @@ func runMCP(store: LibraryStore) async throws {
             let limit = min(max(args["limit"]?.intValue ?? 25, 1), 100)
             result = try objectJSON(["total": all.count, "books": all.prefix(limit).map { ["id": $0.id, "title": $0.title, "category": $0.category, "available": $0.isAvailable, "page_count": $0.pageCount, "last_page": $0.lastPage] as [String: Any] }])
         case "read_page":
-            guard let page = args["page"]?.intValue else { throw ShelfError.message("page가 필요합니다.") }
+            guard let page = args["page"]?.intValue else { throw ShelfError.message("page is required.") }
             let book = try store.book(id()), text = try PDFService.readPage(book, page: page)
             result = try objectJSON(["book_id": book.id, "title": book.title, "page": page, "text": String(text.prefix(24000)), "truncated": text.count > 24000, "url": "bookside://book/\(book.id)?page=\(page)"])
         case "search_book":
-            guard let query = args["query"]?.stringValue, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ShelfError.message("검색어가 필요합니다.") }
-            if let value = args["ignore_whitespace"], value.boolValue == nil { throw ShelfError.message("ignore_whitespace는 true 또는 false여야 합니다.") }
+            guard let query = args["query"]?.stringValue, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ShelfError.message("A search query is required.") }
+            if let value = args["ignore_whitespace"], value.boolValue == nil { throw ShelfError.message("ignore_whitespace must be true or false.") }
             let ignoreWhitespace = args["ignore_whitespace"]?.boolValue ?? true
             let book = try store.book(id()), matches = try PDFService.search(book, query: query, limit: 20, ignoreWhitespace: ignoreWhitespace)
             result = try objectJSON(["book_id": book.id, "title": book.title, "ignore_whitespace": ignoreWhitespace, "matches": matches.map { ["page": $0.page, "text": $0.text, "url": "bookside://book/\(book.id)?page=\($0.page)"] as [String: Any] }])
@@ -60,7 +60,7 @@ func runMCP(store: LibraryStore) async throws {
         case "get_reading_context":
             if let b = try store.books().first(where: { $0.lastOpened > 0 }) { result = try objectJSON(["book_id": b.id, "title": b.title, "page": b.lastPage, "saved_at": b.lastOpened, "url": "bookside://book/\(b.id)?page=\(b.lastPage)"]) }
             else { result = "{\"book\":null,\"message\":\"No saved reading session.\"}" }
-        default: throw ShelfError.message("지원하지 않는 도구입니다.")
+        default: throw ShelfError.message("This tool is not supported.")
         }
         return result
     }

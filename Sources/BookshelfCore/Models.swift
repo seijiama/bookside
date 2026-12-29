@@ -16,13 +16,13 @@ public struct Book: Codable, Identifiable, Hashable, Sendable {
     public var created: Double
     public var activePath: String { ocrPath ?? sourcePath }
     public var url: URL { URL(fileURLWithPath: activePath) }
-    public var displayCategory: String { category.isEmpty ? "내 서재" : category }
+    public var displayCategory: String { category.isEmpty ? "My Library" : category }
     public var isAvailable: Bool { FileAccess.isResident(url) }
     public var textStatus: String {
-        if textPages < 0 { return "텍스트 확인 전" }
-        if textPages == 0 { return "텍스트 인식 필요" }
-        if textPages < pageCount { return "텍스트 \(textPages)/\(pageCount)쪽" }
-        return "텍스트 선택 가능"
+        if textPages < 0 { return "Text not checked yet" }
+        if textPages == 0 { return "Needs text recognition" }
+        if textPages < pageCount { return "Text on \(textPages) of \(counted(pageCount, "page"))" }
+        return "Text can be selected"
     }
 }
 
@@ -72,8 +72,8 @@ public enum ShelfError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .message(let text): return text
-        case .conflict: return "다른 창에서 메모가 변경되었습니다. 현재 내용을 복사한 뒤 다시 불러와 주세요."
-        case .cancelled: return "텍스트 인식을 취소했습니다. 원본은 그대로 보존됩니다."
+        case .conflict: return "The notes were changed in another window. Copy your current text, then reload."
+        case .cancelled: return "Text recognition was canceled. The original is unchanged."
         }
     }
 }

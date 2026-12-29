@@ -164,7 +164,7 @@ final class StructureLayerTests: XCTestCase {
     func testFailedRunKeepsFinishedPagesForResume() throws {
         let (store, book) = try library()
         XCTAssertThrowsError(try StructureService(engine: fakeEngine(failAfter: 1)).run(book: book, pages: 1...3, store: store, progress: { _ in })) { error in
-            XCTAssertTrue(error.localizedDescription.contains("끝난 1쪽"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("Saved 1 finished page."), error.localizedDescription)
         }
         let digest = try OCRQualityCheck.digest(book.url)
         XCTAssertEqual(try store.structurePages(bookID: book.id, fileSHA256: digest).map(\.page), [1])
@@ -180,7 +180,7 @@ final class StructureLayerTests: XCTestCase {
             do {
                 _ = try service.run(book: book, pages: 1...3, store: store, progress: { line in if line.hasPrefix("1/") { service.cancel() } })
                 XCTFail("Expected cancellation")
-            } catch { XCTAssertTrue(error.localizedDescription.contains("취소"), error.localizedDescription) }
+            } catch { XCTAssertTrue(error.localizedDescription.contains("canceled"), error.localizedDescription) }
             finished.fulfill()
         }
         wait(for: [finished], timeout: 20)

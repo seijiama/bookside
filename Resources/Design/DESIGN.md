@@ -39,7 +39,7 @@ A token names its step's main use; a call site takes the step that matches its s
 ## Screen rules
 
 - The library is a quiet material sidebar with a search field and neutral selected row. Cover/title/progress form one hit target. Opening a PDF replaces this with the book's pages, notes, excerpts and search tools; returning to the library restores book navigation.
-- Reading status uses three shelves: 읽기 전, 읽는 중 and 읽은 책. Read-through counts and dates stay with each book. Red count badges are reserved for saved note items; they hide zero and cap the display at 99+. Shelf and sidebar sorting share one persisted selection.
+- Reading status uses three shelves: Not Started, Reading and Finished. Read-through counts and dates stay with each book. Red count badges are reserved for saved note items; they hide zero and cap the display at 99+. Shelf and sidebar sorting share one persisted selection.
 - The reader has one inset surface. Its toolbar and footer use the same shared heights. The document remains the largest area; hiding either side panel preserves the reading context.
 - Notes use an opaque writing surface inside the left material sidebar. Save status and bookmarks stay near the editor. Search, excerpts and PDFKit thumbnails share that location. The Pi panel is always on the right.
 - The Pi panel reads as a transcript on the panel canvas. Turns are separated by space and type weight, not bubbles or borders; rich visuals keep their own quiet surfaces. The header, composer rows and transcript lines are specified in [Pi learning chat](PI-AGENT.md#reading-workspace-and-controls).

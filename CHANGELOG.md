@@ -6,6 +6,13 @@ that its Git tag or GitHub Release has been published.
 
 ## [Unreleased]
 
+### Changed
+
+- The app, its menus, the CLI messages and the learning chat's status lines are in English.
+  macOS's own menus follow. Korean search, spacing checks and Korean OCR work as before.
+- New libraries recognize text in English by default. Choose another language in
+  **Settings > General**. The CLI default is unchanged (`--language kor`).
+
 ### Fixed
 
 - With the Dark icon style on macOS 26, the app icon's B stays cream. In 0.3.0 it turned

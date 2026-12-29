@@ -145,10 +145,10 @@ public final class AgentBridge: @unchecked Sendable {
             continuation.onTermination = { [weak self] _ in self?.cancel() }
             DispatchQueue.global(qos: .userInitiated).async { [self] in
                 do {
-                    guard let executable, let script else { throw ShelfError.message("AI 실행 환경이 없습니다. Node.js 설치와 앱 빌드를 확인해 주세요.") }
+                    guard let executable, let script else { throw ShelfError.message("The AI runtime is missing. Check that Node.js is installed and that the app was built with the chat bridge.") }
                     let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
                     let payload = try encoder.encode(request)
-                    guard payload.count < 1_000_000 else { throw ShelfError.message("질문에 포함된 내용이 너무 큽니다.") }
+                    guard payload.count < 1_000_000 else { throw ShelfError.message("The question includes too much content.") }
                     let task = Process(), input = Pipe(), output = Pipe()
                     task.executableURL = executable; task.arguments = [script.path]
                     task.standardInput = input; task.standardOutput = output; task.standardError = FileHandle.nullDevice
@@ -173,7 +173,7 @@ public final class AgentBridge: @unchecked Sendable {
                             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
                         }
                         buffer.append(contentsOf: bytes.prefix(count))
-                        guard buffer.count < 2_000_000 else { cancel(); throw ShelfError.message("AI 실행기 응답이 너무 큽니다.") }
+                        guard buffer.count < 2_000_000 else { cancel(); throw ShelfError.message("The AI runner's response is too large.") }
                         while let end = buffer.firstIndex(of: 10) {
                             let line = Data(buffer[..<end]); buffer.removeSubrange(...end)
                             if line.isEmpty { continue }
@@ -183,7 +183,7 @@ public final class AgentBridge: @unchecked Sendable {
                         }
                     }
                     exited.wait()
-                    if task.terminationStatus != 0 && !reportedError { throw ShelfError.message("AI 실행기가 종료됐습니다. 연결 상태를 다시 확인해 주세요.") }
+                    if task.terminationStatus != 0 && !reportedError { throw ShelfError.message("The AI runner exited. Check the connection again.") }
                     continuation.finish()
                 } catch { continuation.finish(throwing: error) }
             }

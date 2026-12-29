@@ -198,15 +198,15 @@ func launcherInterpreter(_ path: String) -> String? {
 }
 
 public enum StructureLayer {
-    public static let missingEngine = "표와 수식 인식 엔진(PaddleOCR-VL, mlx-vlm)을 찾지 못했습니다. docs/04-ocr.md의 구조 레이어 설치 안내를 확인하거나 BOOKSIDE_STRUCTURE_PYTHON과 BOOKSIDE_MLX_VLM_SERVER를 지정해 주세요."
+    public static let missingEngine = "The table and formula recognition engine (PaddleOCR-VL, mlx-vlm) wasn't found. See the structure layer installation guide in docs/04-ocr.md, or set BOOKSIDE_STRUCTURE_PYTHON and BOOKSIDE_MLX_VLM_SERVER."
 
     /// `A-B` or `N`, as 1-based PDF page indices inside the document.
     public static func pages(_ text: String, pageCount: Int) throws -> ClosedRange<Int> {
         let parts = text.split(separator: "-", omittingEmptySubsequences: false).map { Int($0.trimmingCharacters(in: .whitespaces)) }
         guard (1...2).contains(parts.count), let first = parts.first ?? nil, let last = parts.last ?? nil, first >= 1, last >= first else {
-            throw ShelfError.message("--pages는 3-8처럼 첫 쪽과 끝 쪽으로 적어 주세요.")
+            throw ShelfError.message("Write --pages as the first and last page, such as 3-8.")
         }
-        guard last <= pageCount else { throw ShelfError.message("페이지는 1~\(pageCount) 범위여야 합니다.") }
+        guard last <= pageCount else { throw ShelfError.message("Pages must be between 1 and \(pageCount).") }
         return first...last
     }
 
@@ -283,10 +283,10 @@ public final class StructureService: @unchecked Sendable {
 
     public func run(book: Book, pages: ClosedRange<Int>, resume: Bool = false, store: LibraryStore, progress: @escaping @Sendable (String) -> Void) throws -> StructureRunResult {
         let started = Date()
-        guard !wasCancelled else { throw ShelfError.message("구조 인식을 취소했습니다.") }
-        guard FileAccess.isResident(book.url) else { throw ShelfError.message("PDF를 iCloud에서 다운로드한 뒤 실행해 주세요.") }
+        guard !wasCancelled else { throw ShelfError.message("Structure recognition was canceled.") }
+        guard FileAccess.isResident(book.url) else { throw ShelfError.message("Download the PDF from iCloud first, then try again.") }
         let pageCount = try StructureLayer.pageCount(book)
-        guard pages.lowerBound >= 1, pages.upperBound <= pageCount else { throw ShelfError.message("페이지는 1~\(pageCount) 범위여야 합니다.") }
+        guard pages.lowerBound >= 1, pages.upperBound <= pageCount else { throw ShelfError.message("Pages must be between 1 and \(pageCount).") }
         let stamp = try FileStamp(book.url), digest = try OCRQualityCheck.digest(book.url)
         var result = StructureRunResult(bookID: book.id, fileSHA256: digest, firstPage: pages.lowerBound, lastPage: pages.upperBound)
         let existing = Dictionary(uniqueKeysWithValues: try store.structurePages(bookID: book.id, fileSHA256: digest, range: pages).map { ($0.page, $0.state) })
@@ -302,7 +302,7 @@ public final class StructureService: @unchecked Sendable {
         guard !todo.isEmpty else { result.seconds = Date().timeIntervalSince(started); return result }
 
         lock.lock()
-        if process != nil { lock.unlock(); throw ShelfError.message("다른 구조 인식 작업이 실행 중입니다.") }
+        if process != nil { lock.unlock(); throw ShelfError.message("Another structure recognition job is running.") }
         let child = Process(); process = child
         lock.unlock()
         defer { lock.lock(); process = nil; lock.unlock() }
@@ -326,10 +326,10 @@ public final class StructureService: @unchecked Sendable {
         child.environment = environment
         let pipe = Pipe(); child.standardOutput = pipe; child.standardError = log
         lock.lock()
-        if cancelled { lock.unlock(); throw ShelfError.message("구조 인식을 취소했습니다.") }
+        if cancelled { lock.unlock(); throw ShelfError.message("Structure recognition was canceled.") }
         do { try child.run() } catch { lock.unlock(); throw error }
         lock.unlock()
-        progress("표와 수식 인식을 준비하고 있습니다. \(todo.count)쪽")
+        progress("Preparing table and formula recognition for \(counted(todo.count, "page")).")
 
         let wanted = Set(todo)
         var saved: [Int] = [], failure: Error?, helperError: String?, buffer = Data()
@@ -337,15 +337,15 @@ public final class StructureService: @unchecked Sendable {
             guard let event = try? JSONDecoder().decode(Event.self, from: line) else { return }
             switch event.event {
             case "status":
-                let messages = ["starting the recognition server": "인식 서버를 시작하고 있습니다.", "loading the recognition model": "인식 모델을 불러오고 있습니다."]
+                let messages = ["starting the recognition server": "Starting the recognition server.", "loading the recognition model": "Loading the recognition model."]
                 progress(event.message.map { messages[$0] ?? $0 } ?? "")
             case "engine":
-                guard event.protocol == 1 else { throw ShelfError.message("구조 인식 도구의 버전이 앱과 맞지 않습니다. 앱을 다시 설치해 주세요.") }
+                guard event.protocol == 1 else { throw ShelfError.message("The structure recognition tool doesn't match the app version. Reinstall the app.") }
                 result.engine = try JSONDecoder().decode(StructureEngineInfo.self, from: line)
-                if let info = result.engine { progress("\(info.engine) \(info.engineVersion), \(info.model), \(info.server) \(info.serverVersion) 준비 완료") }
+                if let info = result.engine { progress("\(info.engine) \(info.engineVersion), \(info.model), \(info.server) \(info.serverVersion) ready") }
             case "page":
                 guard let page = event.page, wanted.contains(page), let markdown = event.markdown, let blocks = event.blocks, let geometry = event.geometry, let info = result.engine else { return }
-                guard try FileStamp(book.url) == stamp else { throw ShelfError.message("작업 중 PDF가 바뀌어 구조 인식을 멈췄습니다. 이번 실행의 결과는 저장하지 않았습니다.") }
+                guard try FileStamp(book.url) == stamp else { throw ShelfError.message("The PDF changed during the job, so structure recognition stopped. The results of this run were not saved.") }
                 let reasons = event.reasons ?? []
                 let record = StructurePage(bookID: book.id, fileSHA256: digest, page: page, state: reasons.isEmpty ? .candidate : .needsReview, markdown: markdown,
                                            blocks: blocks, engine: info, geometry: geometry, reasons: reasons, seconds: event.seconds ?? 0)
@@ -353,10 +353,10 @@ public final class StructureService: @unchecked Sendable {
                 saved.append(page)
                 if reasons.isEmpty { result.candidates.append(page) } else { result.needsReview.append(StructureReview(page: page, reasons: reasons)) }
                 let seconds = String(format: "%.1f", event.seconds ?? 0)
-                progress("\(event.index ?? saved.count)/\(event.total ?? todo.count): \(page)쪽 \(seconds)초" + (reasons.isEmpty ? "" : ", 검토 필요(\(reasons.joined(separator: "; ")))"))
+                progress("\(event.index ?? saved.count)/\(event.total ?? todo.count): page \(page), \(seconds)s" + (reasons.isEmpty ? "" : ", needs review (\(reasons.joined(separator: "; ")))"))
             case "page_error":
                 if let page = event.page { result.failed.append(StructureFailure(page: page, error: event.error ?? "unknown")) }
-                progress("\(event.page ?? 0)쪽을 인식하지 못했습니다.")
+                progress("Page \(event.page ?? 0) couldn't be recognized.")
             case "error": helperError = event.message
             default: break
             }
@@ -380,15 +380,15 @@ public final class StructureService: @unchecked Sendable {
             throw failure
         }
         if wasCancelled {
-            throw ShelfError.message("구조 인식을 취소했습니다. 끝난 \(saved.count)쪽은 저장했으니 --resume으로 이어서 실행할 수 있습니다. 로그: \(logURL.path)")
+            throw ShelfError.message("Structure recognition was canceled. Saved \(counted(saved.count, "finished page")). Use --resume to continue. Log: \(logURL.path)")
         }
         guard child.terminationStatus == 0 else {
             let tail = (try? String(contentsOf: logURL, encoding: .utf8)).map { String($0.suffix(1500)) } ?? ""
-            throw ShelfError.message("표와 수식 인식이 중단되었습니다. 끝난 \(saved.count)쪽은 저장했습니다.\n" + (helperError ?? tail) + "\n로그: \(logURL.path)\n서버 로그: \(serverLogURL.path)")
+            throw ShelfError.message("Table and formula recognition stopped. Saved \(counted(saved.count, "finished page")).\n" + (helperError ?? tail) + "\nLog: \(logURL.path)\nServer log: \(serverLogURL.path)")
         }
         guard try OCRQualityCheck.digest(book.url) == digest else {
             try store.deleteStructurePages(bookID: book.id, fileSHA256: digest, pages: saved)
-            throw ShelfError.message("작업 중 PDF가 바뀌어 이번 실행의 구조 인식 결과를 저장하지 않았습니다.")
+            throw ShelfError.message("The PDF changed during the job, so the structure results of this run were not saved.")
         }
         result.counts.processed = saved.count + result.failed.count
         result.counts.candidate = result.candidates.count; result.counts.needsReview = result.needsReview.count; result.counts.failed = result.failed.count

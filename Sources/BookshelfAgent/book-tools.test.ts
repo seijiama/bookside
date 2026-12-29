@@ -194,7 +194,7 @@ default:reply({});}});`;
 			);
 			expect(
 				events.some(
-					(e) => e.type === "activity" && String(e.message).includes("5쪽"),
+					(e) => e.type === "activity" && String(e.message).includes("page 5"),
 				),
 			).toBe(true);
 			expect(events.find((e) => e.type === "reading")?.reading).toEqual(
