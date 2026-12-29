@@ -74,6 +74,11 @@ def validate_tag(tag):
     print(f"Release tag verified: {tag} at {head.decode()}")
 
 
+def can_execute(arch):
+    """A cross-compiled app cannot run on its build machine; its static checks still apply."""
+    return arch is None or arch == platform.machine()
+
+
 def verify_bundle(bundle, expected_arch=None):
     info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     run("codesign", "--verify", "--deep", "--strict", bundle)
@@ -82,18 +87,19 @@ def verify_bundle(bundle, expected_arch=None):
         architectures[binary] = run("lipo", "-archs", bundle / "Contents/MacOS" / binary, capture=True).decode().split()
         if expected_arch and expected_arch not in architectures[binary]:
             raise ValueError(f"{binary} does not contain expected architecture {expected_arch}")
-    with tempfile.TemporaryDirectory(prefix="bookside-verify-") as temporary:
-        env = {**os.environ, "BOOKSIDE_DATA_DIR": str(Path(temporary) / "data")}
-        cli = bundle / "Contents/MacOS/bookside-cli"
-        version = run(cli, "--version", capture=True, env=env).decode().strip()
-        expected = f"{info['CFBundleName']} {info['CFBundleShortVersionString']} (build {info['CFBundleVersion']})"
-        if version != expected:
-            raise ValueError(f"CLI/plist version mismatch: {version} != {expected}")
-        doctor = json.loads(run(cli, "doctor", capture=True, env=env))
-        if doctor["bundle_identifier"] != info["CFBundleIdentifier"]:
-            raise ValueError("CLI/plist bundle identifier mismatch")
-        if doctor["version"] != info["CFBundleShortVersionString"] or str(doctor["build_number"]) != info["CFBundleVersion"]:
-            raise ValueError("Runtime metadata does not match the packaged app")
+    if can_execute(expected_arch):
+        with tempfile.TemporaryDirectory(prefix="bookside-verify-") as temporary:
+            env = {**os.environ, "BOOKSIDE_DATA_DIR": str(Path(temporary) / "data")}
+            cli = bundle / "Contents/MacOS/bookside-cli"
+            version = run(cli, "--version", capture=True, env=env).decode().strip()
+            expected = f"{info['CFBundleName']} {info['CFBundleShortVersionString']} (build {info['CFBundleVersion']})"
+            if version != expected:
+                raise ValueError(f"CLI/plist version mismatch: {version} != {expected}")
+            doctor = json.loads(run(cli, "doctor", capture=True, env=env))
+            if doctor["bundle_identifier"] != info["CFBundleIdentifier"]:
+                raise ValueError("CLI/plist bundle identifier mismatch")
+            if doctor["version"] != info["CFBundleShortVersionString"] or str(doctor["build_number"]) != info["CFBundleVersion"]:
+                raise ValueError("Runtime metadata does not match the packaged app")
     if not (bundle / "Contents/Resources/ThirdParty").is_dir():
         raise ValueError("Dependency notices are missing")
     resources = bundle / "Contents/Resources/Bookside_BookshelfCore.bundle"
@@ -157,9 +163,11 @@ def verify_dmg(dmg, expected_arch=None):
             installed.parent.mkdir()
             run("ditto", mount / "Bookside.app", installed)
             result = verify_bundle(installed, expected_arch)
-            verify_resource_isolation(installed)
-            print(json.dumps({"dmg": dmg.name, "copied_app_verified": True,
-                              "packaged_resources_required": True, **result}, indent=2))
+            executed = can_execute(expected_arch)
+            if executed:
+                verify_resource_isolation(installed)
+            print(json.dumps({"dmg": dmg.name, "copied_app_verified": True, "cli_executed": executed,
+                              "packaged_resources_required": executed, **result}, indent=2))
             return result
         finally:
             if attached:
@@ -175,7 +183,7 @@ def package(output, skip_build=False, notarize=False):
     if not skip_build:
         run(ROOT / "scripts/build-app.sh", env={**os.environ, "BOOKSIDE_BUILD_CONFIGURATION": "release"})
     data = product()
-    arch = platform.machine()
+    arch = setting("BUILD_ARCH", platform.machine())
     if arch not in ("arm64", "x86_64"):
         raise ValueError(f"Unsupported release architecture: {arch}")
     checked = verify_bundle(APP, arch)
@@ -233,6 +241,7 @@ def package(output, skip_build=False, notarize=False):
         **data, "architecture": arch, "sourceRevision": revision,
         "sourceDirty": info.get("BooksideSourceDirty", True),
         "signing": "developer-id" if signed else "ad-hoc", "notarized": notarize,
+        "cliExecuted": can_execute(arch),
         "artifact": dmg.name, "sha256": hashlib.sha256(dmg.read_bytes()).hexdigest(),
         "symbols": symbols.name,
     }, indent=2) + "\n", encoding="utf-8")

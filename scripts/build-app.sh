@@ -6,6 +6,9 @@ if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]
 fi
 # BOOKSHELF_* is the pre-rename prefix; it applies only when BOOKSIDE_* is unset.
 configuration="${BOOKSIDE_BUILD_CONFIGURATION:-${BOOKSHELF_BUILD_CONFIGURATION:-release}}"
+# BOOKSIDE_BUILD_ARCH=arm64 on an Intel Mac (or x86_64 on Apple Silicon) cross-compiles; the default is the host.
+arch_flags=()
+if [[ -n "${BOOKSIDE_BUILD_ARCH:-}" ]]; then arch_flags=(--arch "$BOOKSIDE_BUILD_ARCH"); fi
 mkdir -p .runtime dist
 python3 scripts/generate-reader-tokens.py --check
 python3 scripts/app-metadata.py check
@@ -16,8 +19,8 @@ done
 pnpm --dir Sources/BookshelfAgent install --frozen-lockfile --ignore-scripts
 pnpm --dir Sources/BookshelfAgent run build
 # One invocation builds both executables, so the CLI's MCP dependency compiles alongside the app.
-swift build -c "$configuration"
-binary_dir="$(swift build -c "$configuration" --show-bin-path)"
+swift build -c "$configuration" "${arch_flags[@]}"
+binary_dir="$(swift build -c "$configuration" "${arch_flags[@]}" --show-bin-path)"
 build_stage="$(mktemp -d "$PWD/dist/.build-stage.XXXXXX")"
 trap 'python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$build_stage"' EXIT
 bundle="$build_stage/Bookside.app"
